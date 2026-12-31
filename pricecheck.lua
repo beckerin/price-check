@@ -367,6 +367,44 @@ local function SocketsFromTooltip( data )
 	}
 end
 
+-- Whether an inventory entry can be the tooltip's item: the same id, and nothing else they both tell differs
+local function IsSameCopy( entry, data )
+	if type( entry ) ~= "table" or (entry.id or entry.itemID) ~= data.id then
+		return false
+	end
+	for key, value in pairs( data ) do
+		local other = entry[key]
+		if key ~= "type" and key ~= "location" and type( value ) ~= "table" and other ~= nil and other ~= value then
+			return false
+		end
+	end
+	return true
+end
+
+-- A tooltip only tells which item it is and where: { id, code, location = "EQUIPPED", slot = "ARMOR" }. The copy itself,
+-- with its aging and sockets, is in the inventory. nil when it can't be told which copy it is
+local function FindCopy( data )
+	if not C_Inventory then
+		return nil
+	end
+	if data.location == "EQUIPPED" then
+		local ok, copy = pcall( C_Inventory.GetEquippedItem, data.slot )
+		return ok and type( copy ) == "table" and copy or nil
+	end
+
+	local ok, items = pcall( C_Inventory.GetItems, data.bag or data.location )
+	local found
+	for _, entry in pairs( ok and type( items ) == "table" and items or {} ) do
+		if IsSameCopy( entry, data ) then
+			if found then
+				return nil
+			end
+			found = entry
+		end
+	end
+	return found
+end
+
 -- The fields' names are guesses from the web API and World of Warcraft's: /pc debug copies the ones the game really gives
 local function ItemFromTooltip( data )
 	local id = Integer( data.itemID or data.id )
@@ -377,6 +415,13 @@ local function ItemFromTooltip( data )
 			info = type( info ) == "table" and (info.name or info.itemName) or info
 			name = type( info ) == "string" and info or nil
 		end
+	end
+
+	local copy = FindCopy( data )
+	if copy then
+		data = copy
+	elseif name then
+		print( "Price Check: this copy's aging and sockets couldn't be read, so the price is a plain one's" )
 	end
 
 	local age = Integer( Field( data, { "itemage", "age", "aging", "agelevel" } ) )
@@ -434,7 +479,10 @@ local function RecordDebug()
 		info = Answer( C_Item, "GetItemInfo", id ),
 		link = Answer( C_Item, "GetItemLink", id ),
 		tooltip = Answer( C_Item, "GetItemTooltip", id ),
-		inventory = Answer( C_Inventory, "GetItems" ),
+		equipped = data and Answer( C_Inventory, "GetEquippedItem", data.slot ),
+		inventory = data and Answer( C_Inventory, "GetItems", data.bag or data.location ),
+		bags = Answer( C_Inventory, "GetBagInfo" ),
+		stats = Answer( C_Item, "GetItemStats", id ),
 	}
 end
 
