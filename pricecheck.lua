@@ -706,14 +706,14 @@ local function SocketType( value )
 	return Integer( value )
 end
 
--- Either the Market's fields, or a list of { type, gemId } with the main socket first, as in the API's profiles
+-- GetItemStats' list, { { type = "TOPAZ", itemID = the gem's } } with the main socket first, or the Market's fields
 local function SocketsFromTooltip( data )
 	local list = Field( data, { "sockets" } )
-	if type( list ) == "table" and type( list[1] ) == "table" then
-		local main, extended = list[1], type( list[2] ) == "table" and list[2] or {}
+	if type( list ) == "table" and (type( list[1] ) == "table" or type( list[2] ) == "table") then
+		local main, extended = type( list[1] ) == "table" and list[1] or {}, type( list[2] ) == "table" and list[2] or {}
 		return {
-			type = SocketType( main.type ), gem = Integer( main.gemId ),
-			extendedType = SocketType( extended.type ), extendedGem = Integer( extended.gemId ),
+			type = SocketType( main.type ), gem = Integer( main.itemID or main.gemId ),
+			extendedType = SocketType( extended.type ), extendedGem = Integer( extended.itemID or extended.gemId ),
 		}
 	end
 	return {
@@ -768,17 +768,23 @@ local function AskCopy( name, data, copy )
 	if not (C_Item and C_Item[name] and data.location and index) then
 		return nil
 	end
-	local ok, answer = pcall( C_Item[name], data.location, index )
-	return ok and type( answer ) == "table" and answer or nil
+	local ok, answer, more = pcall( C_Item[name], data.location, index )
+	if ok and type( answer ) == "table" then
+		return answer, more
+	end
 end
 
--- The texts at the left of a copy's tooltip, without color codes. A mixed item has its mix's name among them
+-- The lines of a copy's tooltip. GetItemTooltip answers them twice: as a table, which leaves the mix out, and as one text
+-- that has it in a line of its own, under the item's kind
 local function TooltipTexts( data, copy )
 	local texts = {}
-	for _, line in ipairs( AskCopy( "GetItemTooltip", data, copy ) or {} ) do
-		local text = type( line ) == "table" and line.left
-		if type( text ) == "string" and text ~= "" then
-			texts[#texts + 1] = (text:gsub( "|c%x%x%x%x%x%x%x%x", "" ):gsub( "|r", "" ))
+	local lines, whole = AskCopy( "GetItemTooltip", data, copy )
+	for line in (type( whole ) == "string" and whole or ""):gmatch( "[^\r\n]+" ) do
+		texts[#texts + 1] = line
+	end
+	for _, line in ipairs( lines or {} ) do
+		if type( line ) == "table" and type( line.left ) == "string" and line.left ~= "" then
+			texts[#texts + 1] = line.left
 		end
 	end
 	return texts
@@ -831,7 +837,7 @@ local function ItemFromTooltip( data )
 	end
 	local stats = AskCopy( "GetItemStats", place, copy ) or {}
 	local sockets = SocketsFromTooltip( data )
-	if not sockets.type then
+	if not sockets.type and not sockets.extendedType then
 		sockets = SocketsFromTooltip( stats )
 	end
 	local mix, mixName = Field( data, { "itemmix", "mix", "mixid" } ), Field( data, { "mixname" } )
@@ -927,7 +933,6 @@ local function RecordDebug()
 		tooltip = data and Answer( C_Item, "GetItemTooltip", data.location, data.index or data.slot ),
 		equipped = data and Answer( C_Inventory, "GetEquippedItem", data.slot ),
 		inventory = data and DescribeCopies( data ),
-		mixes = current and Describe( mixes[MixCategory( current.code )] or "not loaded", 2 ):sub( 1, 6000 ),
 		stats = data and Answer( C_Item, "GetItemStats", data.location, data.index or data.slot ),
 	}
 end
@@ -978,6 +983,8 @@ local function CopyDebug()
 	if hovered or not db.debug then
 		RecordDebug()
 	end
+	local category = current and MixCategory( current.code )
+	db.debug.mixes = category and mixes[category] and Describe( mixes[category], 2 ):sub( 1, 6000 ) or "not loaded"
 	local copied = C_Clipboard and C_Clipboard.SetText and pcall( C_Clipboard.SetText, Describe( db.debug, 1 ) )
 	print( "Price Check: item: " .. db.debug.item:sub( 1, 300 ) )
 	print( "Price Check: " .. (copied and "the details were sent to the clipboard. " or "") .. "/reload saves them too" )
