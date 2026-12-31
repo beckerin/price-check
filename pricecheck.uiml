@@ -3,7 +3,7 @@
 <!-- Price Check: one item's sales. Root classes (Lua): message (a text in place of the figures), period_week | period_month | period_lifetime,
      currency_gold | currency_coins -->
 <uiml serialize-style-attributes="false">
-	<DefinedWindow id="pricecheck" class="message" x="300" y="200" width="260" height="246" hit="true" blockclick="true" blockscroll="true">
+	<DefinedWindow id="pricecheck" class="message" x="300" y="200" width="260" height="336" hit="true" blockclick="true" blockscroll="true">
 		<Elements>
 			<Container id="frame" positioning="Relative">
 				<Elements>
@@ -26,6 +26,60 @@
 					</Button>
 					<Button id="lifetime" class="button period" positioning="Relative">
 						<Elements><Text class="button_text" positioning="Relative">All</Text></Elements>
+					</Button>
+					<Text class="label row_age" positioning="Relative">Age</Text>
+					<Button id="age_down5" class="button row_age" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">-5</Text></Elements>
+					</Button>
+					<Button id="age_down" class="button row_age" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">-1</Text></Elements>
+					</Button>
+					<Text id="age_value" class="value row_age" positioning="Relative" />
+					<Button id="age_up" class="button row_age" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">+1</Text></Elements>
+					</Button>
+					<Button id="age_up5" class="button row_age" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">+5</Text></Elements>
+					</Button>
+					<Text class="label row_mix" positioning="Relative">Mix</Text>
+					<Button id="mix_prev" class="button row_mix" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">&lt;</Text></Elements>
+					</Button>
+					<Text id="mix_value" class="value row_mix" positioning="Relative" />
+					<Button id="mix_next" class="button row_mix" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">&gt;</Text></Elements>
+					</Button>
+					<Text class="label row_socket" positioning="Relative">Socket</Text>
+					<Button id="socket_type" class="button row_socket socket_type" positioning="Relative">
+						<Elements><Text id="socket_value" class="button_text" positioning="Relative">None</Text></Elements>
+					</Button>
+					<Button id="socket0" class="button row_socket gem gem0" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">-</Text></Elements>
+					</Button>
+					<Button id="socket1" class="button row_socket gem gem1" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">+3</Text></Elements>
+					</Button>
+					<Button id="socket2" class="button row_socket gem gem2" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">+9</Text></Elements>
+					</Button>
+					<Button id="socket3" class="button row_socket gem gem3" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">+15</Text></Elements>
+					</Button>
+					<Text class="label row_extended" positioning="Relative">Ext.</Text>
+					<Button id="extended_type" class="button row_extended socket_type" positioning="Relative">
+						<Elements><Text id="extended_value" class="button_text" positioning="Relative">None</Text></Elements>
+					</Button>
+					<Button id="extended0" class="button row_extended gem gem0" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">-</Text></Elements>
+					</Button>
+					<Button id="extended1" class="button row_extended gem gem1" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">+3</Text></Elements>
+					</Button>
+					<Button id="extended2" class="button row_extended gem gem2" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">+9</Text></Elements>
+					</Button>
+					<Button id="extended3" class="button row_extended gem gem3" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">+15</Text></Elements>
 					</Button>
 					<Container id="body" positioning="Relative">
 						<Elements>

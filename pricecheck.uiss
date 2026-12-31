@@ -94,11 +94,53 @@
 	color: #ffffff;
 }
 
+.row_age      { top: 100px; height: 20px; }
+.row_mix      { top: 122px; height: 20px; }
+.row_socket   { top: 144px; height: 20px; }
+.row_extended { top: 166px; height: 20px; }
+
+.label, .value {
+	font-set: Arial 9;
+	color: #d8ccb0;
+	vertical-align: Middle;
+}
+
+.label {
+	left: 8px;
+	width: 46px;
+}
+
+.value {
+	horizontal-align: Center;
+	white-space: normal;
+	word-break: break-all;
+	line-clamp: 1;
+}
+
+#age_down5 { left: 56px; width: 28px; }
+#age_down  { left: 86px; width: 28px; }
+#age_value { left: 116px; width: 76px; }
+#age_up    { left: 194px; width: 28px; }
+#age_up5   { left: 224px; width: 28px; }
+
+#mix_prev  { left: 56px; width: 22px; }
+#mix_value { left: 80px; width: 148px; }
+#mix_next  { left: 230px; width: 22px; }
+
+.socket_type { left: 56px; width: 78px; }
+.gem  { width: 28px; }
+.gem0 { left: 137px; }
+.gem1 { left: 166px; }
+.gem2 { left: 195px; }
+.gem3 { left: 224px; }
+.gem.active { background: color(#7a5a1c); }
+.gem.active > .button_text { color: #ffffff; }
+
 #body, #status {
 	left: 5px;
-	top: 100px;
+	top: 190px;
 	width: -10px;
-	height: -105px;
+	height: -195px;
 }
 
 #body {

@@ -15,6 +15,9 @@ local CURRENCIES = { "GOLD", "COINS" }
 local DEFAULTS = { league = 0, period = "month", currency = "GOLD" }
 local CURRENCY_NAMES = { GOLD = "gold", COINS = "coins" }
 local SOCKET_NAMES = { "Ruby", "Aquamarine", "Emerald", "Topaz", "Amethyst", "Prismatic" }    -- by the API's socket type
+local GEM_SHAPES = { "triangular", "square", "pentagonal" }    -- by level, 1 to 3
+local GEM_BONUS = { "+3", "+9", "+15" }
+local ADJUST_DELAY = 0.4          -- seconds without a click before the new choice is looked up
 
 local db, window, rowsList, rowTemplate
 local elements, shownText, rows = {}, {}, {}
@@ -95,18 +98,33 @@ local function ShowMessage( text )
 	window:Show()
 end
 
+-- The rows to choose the aging, mix and sockets in
+local function ShowOptions( item )
+	SetText( "age_value", "+" .. (item.age or 0) )
+	SetText( "mix_value", item.mixName or (item.mix or 0) > 0 and ("Mix " .. item.mix) or "None" )
+	local sockets = item.sockets or {}
+	for _, row in ipairs( { { "socket", sockets.type, sockets.level }, { "extended", sockets.extendedType, sockets.extendedLevel } } ) do
+		local kind = row[2] or 0
+		SetText( row[1] .. "_value", SOCKET_NAMES[kind] or "None" )
+		for level = 0, #GEM_BONUS do
+			elements[row[1] .. level]:SetClass( "active", kind > 0 and (row[3] or 0) == level )
+		end
+	end
+end
+
 local function ShowItem( item )
+	ShowOptions( item )
 	local text = item.name or ("Item " .. tostring( item.id ))
 	if (item.age or 0) > 0 then
 		text = text .. " +" .. item.age
 	end
-	if (item.mix or 0) > 0 then
+	if (item.mix or 0) > 0 or item.mixName then
 		text = text .. " (" .. (item.mixName or ("mix " .. item.mix)) .. ")"
 	end
 	local sockets = item.sockets or {}
-	for _, socket in ipairs( { { sockets.type, sockets.gem }, { sockets.extendedType, sockets.extendedGem } } ) do
+	for _, socket in ipairs( { { sockets.type, sockets.gem, sockets.level }, { sockets.extendedType, sockets.extendedGem, sockets.extendedLevel } } ) do
 		if (socket[1] or 0) > 0 then
-			text = text .. " [" .. (SOCKET_NAMES[socket[1]] or "socket") .. ((socket[2] or 0) > 0 and " + gem" or "") .. "]"
+			text = text .. " [" .. (SOCKET_NAMES[socket[1]] or "socket") .. (GEM_BONUS[socket[3]] and (" " .. GEM_BONUS[socket[3]]) or (socket[2] or 0) > 0 and " + gem" or "") .. "]"
 		end
 	end
 	SetText( "item", text )
@@ -243,7 +261,7 @@ local function FindItem( name, onFound )
 	local wanted = NameKey( name )
 	local known = db.items[wanted]
 	if known then
-		onFound( known.id, known.name )
+		onFound( known.id, known.name, known.code )
 		return
 	end
 
@@ -256,13 +274,14 @@ local function FindItem( name, onFound )
 				local id = type( listing ) == "table" and Integer( listing.itemID ) or 0
 				if id > 0 and type( listing.itemName ) == "string" then
 					local key = NameKey( listing.itemName )
+					local code = tostring( listing.itemImg ):match( "(%w+)%.png" )
 					if key == wanted then
 						-- A copy turned into a skin may not be the item itself: only when there is no other
 						if tonumber( listing.isSkin ) == 1 then
-							skin = skin or { id = id, name = listing.itemName }
+							skin = skin or { id = id, name = listing.itemName, code = code }
 						else
-							db.items[wanted] = { id = id, name = listing.itemName }
-							onFound( id, listing.itemName )
+							db.items[wanted] = { id = id, name = listing.itemName, code = code }
+							onFound( id, listing.itemName, code )
 							return
 						end
 					elseif not suggested[key] then
@@ -275,7 +294,7 @@ local function FindItem( name, onFound )
 			if (tonumber( data.remainingPages ) or 0) > 0 and page < SEARCH_PAGES then
 				SearchPage( page + 1 )
 			elseif skin then
-				onFound( skin.id, skin.name )
+				onFound( skin.id, skin.name, skin.code )
 			elseif #suggestions > 0 then
 				table.sort( suggestions )
 				print( "Price Check: did you mean: " .. table.concat( suggestions, ", ", 1, math.min( #suggestions, SUGGESTIONS ) ) )
@@ -289,7 +308,123 @@ local function FindItem( name, onFound )
 	SearchPage( 1 )
 end
 
--- item: { id or name, age, mix, mixName, sockets = { type, gem, extendedType, extendedGem } }
+local gems                        -- socket type -> level -> the gem's id
+local mixes = {}                  -- category -> { { id, name } }, by name
+
+local function WithGems( onGems )
+	if gems then
+		onGems()
+		return
+	end
+	ApiGet( "api/items/gems", {}, function( data )
+		local found = {}
+		for _, gem in ipairs( type( data.results ) == "table" and data.results or {} ) do
+			local name = tostring( gem.name ):lower()
+			for kind, color in ipairs( SOCKET_NAMES ) do
+				for level, shape in ipairs( GEM_SHAPES ) do
+					if name:find( color:lower(), 1, true ) and name:find( shape, 1, true ) then
+						found[kind] = found[kind] or {}
+						found[kind][level] = Integer( gem.id )
+					end
+				end
+			end
+		end
+		if next( found ) then
+			gems = found
+			onGems()
+		else
+			ShowMessage( "The web API gave no list of gems" )
+		end
+	end )
+end
+
+-- The API's mix category of an item code, such as DA126. nil for what can't be mixed
+local function MixCategory( code )
+	code = tostring( code or "" ):lower()
+	if code:sub( 1, 1 ) == "w" then
+		return 1
+	elseif code:sub( 1, 3 ) == "oa2" then
+		return 5
+	end
+	return ({ da = 2, ds = 3, om = 4, dg = 6, db = 7, oa = 8, ["or"] = 9, os = 10 })[code:sub( 1, 2 )]
+end
+
+local function WithMixes( item, onMixes )
+	local category = MixCategory( item.code )
+	if not category then
+		ShowMessage( "The mixes of this item aren't known" )
+	elseif mixes[category] then
+		onMixes( mixes[category] )
+	else
+		ApiGet( "api.asp", { action = "mixes", league = db.league, category = category, simple = 1 }, function( data )
+			local list = {}
+			for _, mix in ipairs( type( data.mixes ) == "table" and data.mixes or {} ) do
+				if Integer( mix.id ) and type( mix.name ) == "string" then
+					list[#list + 1] = { id = Integer( mix.id ), name = mix.name }
+				end
+			end
+			table.sort( list, function( a, b )
+				return a.name == b.name and a.id < b.id or a.name < b.name
+			end )
+			mixes[category] = list
+			onMixes( list )
+		end )
+	end
+end
+
+-- The mix's id from its name, or the other way round
+local function ResolveMix( item, onDone )
+	local mix = item.mix or 0
+	if (mix > 0) == (item.mixName ~= nil) or mix > 0 and not MixCategory( item.code ) then
+		onDone()
+		return
+	end
+	WithMixes( item, function( list )
+		for _, entry in ipairs( list ) do
+			if mix == entry.id or mix == 0 and NameKey( entry.name ) == NameKey( item.mixName ) then
+				item.mix, item.mixName = entry.id, entry.name
+				onDone()
+				return
+			end
+		end
+		if mix > 0 then
+			onDone()
+		else
+			ShowMessage( "Unknown mix: " .. item.mixName .. ". Choose it with the arrows" )
+		end
+	end )
+end
+
+-- The gems' ids from the levels chosen, or the levels from the ids an item came with
+local function ResolveSockets( item, onDone )
+	local sockets = item.sockets or {}
+	if (sockets.gem or 0) == 0 and (sockets.level or 0) == 0 and (sockets.extendedGem or 0) == 0 and (sockets.extendedLevel or 0) == 0 then
+		onDone()
+		return
+	end
+	WithGems( function()
+		for _, fields in ipairs( { { "type", "gem", "level" }, { "extendedType", "extendedGem", "extendedLevel" } } ) do
+			local kind, gem, level = sockets[fields[1]] or 0, sockets[fields[2]] or 0, sockets[fields[3]] or 0
+			if level > 0 then
+				gem = gems[kind] and gems[kind][level]
+				if not gem then
+					ShowMessage( "The web API doesn't list this gem" )
+					return
+				end
+				sockets[fields[2]] = gem
+			elseif gem > 0 then
+				for i = 1, #GEM_BONUS do
+					if gems[kind] and gems[kind][i] == gem then
+						sockets[fields[3]] = i
+					end
+				end
+			end
+		end
+		onDone()
+	end )
+end
+
+-- item: { id or name, code, age, mix, mixName, sockets = { type, gem, level, extendedType, extendedGem, extendedLevel } }
 function ns.Lookup( item )
 	if not window then
 		return
@@ -300,15 +435,136 @@ function ns.Lookup( item )
 	ShowItem( item )
 	ShowMessage( "Loading..." )
 
-	if item.id then
-		FetchPrices( item )
-	else
-		FindItem( item.name, function( id, name )
-			item.id, item.name = id, name
-			ShowItem( item )
-			FetchPrices( item )
+	local function Resolve()
+		ResolveMix( item, function()
+			ResolveSockets( item, function()
+				ShowItem( item )
+				FetchPrices( item )
+			end )
 		end )
 	end
+
+	if item.id then
+		Resolve()
+	else
+		FindItem( item.name, function( id, name, code )
+			item.id, item.name, item.code = id, name, item.code or code
+			Resolve()
+		end )
+	end
+end
+
+-- After a change to the item on show. Waits for more clicks before asking the server
+local function Adjusted()
+	request = request + 1
+	ShowItem( current )
+	ShowMessage( "Loading..." )
+
+	local sent = request
+	local function Look()
+		if sent == request then
+			ns.Lookup( current )
+		end
+	end
+	if C_Timer.After then
+		C_Timer.After( ADJUST_DELAY, Look )
+	else
+		Look()
+	end
+end
+
+-- A mixed item can't be aged, so each choice clears the other
+local function SetMix( mix )
+	current.mix, current.mixName = mix and mix.id or 0, mix and mix.name or nil
+	if mix then
+		current.age = 0
+	end
+	Adjusted()
+end
+
+local function StepAge( step )
+	if not current then
+		return
+	end
+	current.age = math.max( 0, math.min( MAX_AGE, (current.age or 0) + step ) )
+	if current.age > 0 then
+		current.mix, current.mixName = 0, nil
+	end
+	Adjusted()
+end
+
+local function StepMix( step )
+	if not current then
+		return
+	end
+	WithMixes( current, function( list )
+		local at = 0
+		for i, mix in ipairs( list ) do
+			if mix.id == current.mix then
+				at = i
+			end
+		end
+		SetMix( list[(at + step) % (#list + 1)] )
+	end )
+end
+
+-- /pc mix <part of a name>
+local function FindMix( text )
+	if not current then
+		print( "Price Check: look an item up first" )
+		return
+	end
+	local wanted = NameKey( text )
+	if wanted == "none" then
+		SetMix( nil )
+		return
+	end
+	WithMixes( current, function( list )
+		local found = {}
+		for _, mix in ipairs( list ) do
+			local key = NameKey( mix.name )
+			if key == wanted then
+				SetMix( mix )
+				return
+			elseif key:find( wanted, 1, true ) then
+				found[#found + 1] = mix
+			end
+		end
+		if #found == 1 then
+			SetMix( found[1] )
+			return
+		end
+		local names = {}
+		for i = 1, math.min( #found, SUGGESTIONS ) do
+			names[i] = found[i].name
+		end
+		print( "Price Check: " .. (#found == 0 and "no such mix for this item" or "which mix? " .. table.concat( names, ", " )) )
+	end )
+end
+
+-- fields: the names of the type, gem and level in item.sockets
+local function StepSocket( fields )
+	if not current then
+		return
+	end
+	local sockets = current.sockets or {}
+	current.sockets = sockets
+	sockets[fields[1]] = ((sockets[fields[1]] or 0) + 1) % (#SOCKET_NAMES + 1)
+	sockets[fields[2]] = 0
+	if sockets[fields[1]] == 0 then
+		sockets[fields[3]] = 0
+	end
+	Adjusted()
+end
+
+local function SetGem( fields, level )
+	local sockets = current and current.sockets
+	if not sockets or (sockets[fields[1]] or 0) == 0 then
+		print( "Price Check: choose the socket's type first" )
+		return
+	end
+	sockets[fields[2]], sockets[fields[3]] = 0, level
+	Adjusted()
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -407,7 +663,7 @@ end
 
 -- The fields' names are guesses from the web API and World of Warcraft's: /pc debug copies the ones the game really gives
 local function ItemFromTooltip( data )
-	local id = Integer( data.itemID or data.id )
+	local id, code = Integer( data.itemID or data.id ), data.code
 	local name = type( data.name ) == "string" and data.name or nil
 	if not name and id and C_Item and C_Item.GetItemInfo then
 		local ok, info = pcall( C_Item.GetItemInfo, id )
@@ -434,14 +690,25 @@ local function ItemFromTooltip( data )
 	if not id and not name then
 		return nil
 	end
-	local mixName = Field( data, { "mixname" } )
+	local mix, mixName = Field( data, { "itemmix", "mix", "mixid" } ), Field( data, { "mixname" } )
+	if type( mix ) == "table" then
+		mix, mixName = mix.id, mixName or mix.name
+	elseif type( mix ) == "string" and not tonumber( mix ) then
+		mix, mixName = nil, mixName or mix
+	end
+	mix = Integer( mix )
+	mixName = type( mixName ) == "string" and mixName ~= "" and mixName or nil
+	if (mix or 0) > 0 or mixName then
+		age = 0    -- a mixed item can't be aged
+	end
 	return {
 		-- By name when there is one, as /pc does: the tooltip's id found no sales for an item that /pc finds
 		id = not name and id or nil,
 		name = name,
 		age = age,
-		mix = Integer( Field( data, { "itemmix", "mix", "mixid" } ) ),
-		mixName = type( mixName ) == "string" and mixName ~= "" and mixName or nil,
+		code = code,
+		mix = mix,
+		mixName = mixName,
 		sockets = SocketsFromTooltip( data ),
 	}
 end
@@ -470,6 +737,28 @@ local function Answer( namespace, name, ... )
 	return Describe( answer, 5 ):sub( 1, 4000 )
 end
 
+-- The inventory's entries with the tooltip's id, or the first one when there is none: the whole of it would be cut
+local function DescribeCopies( data )
+	if not (C_Inventory and C_Inventory.GetItems) then
+		return "missing"
+	end
+	local ok, items = pcall( C_Inventory.GetItems, data.bag or data.location )
+	if not ok or type( items ) ~= "table" then
+		return tostring( items )
+	end
+	local copies = {}
+	for _, entry in pairs( items ) do
+		if type( entry ) == "table" and (entry.id or entry.itemID) == data.id then
+			copies[#copies + 1] = entry
+		end
+	end
+	if #copies > 0 then
+		return Describe( copies, 6 )
+	end
+	local _, first = next( items )
+	return "no such id, first entry: " .. Describe( first, 6 )
+end
+
 local function RecordDebug()
 	local data = hovered and hovered.data
 	local id = data and (data.itemID or data.id)
@@ -480,7 +769,7 @@ local function RecordDebug()
 		link = Answer( C_Item, "GetItemLink", id ),
 		tooltip = Answer( C_Item, "GetItemTooltip", id ),
 		equipped = data and Answer( C_Inventory, "GetEquippedItem", data.slot ),
-		inventory = data and Answer( C_Inventory, "GetItems", data.bag or data.location ),
+		inventory = data and DescribeCopies( data ),
 		bags = Answer( C_Inventory, "GetBagInfo" ),
 		stats = Answer( C_Item, "GetItemStats", id ),
 	}
@@ -543,7 +832,7 @@ end
 
 local function CreateWindow()
 	local loaded = C_UI.LoadWindow( "pricecheck.uiml", "pricecheck.uiss" )
-	for _, id in ipairs( { "item", "median", "stats", "status" } ) do
+	for _, id in ipairs( { "item", "median", "stats", "status", "age_value", "mix_value", "socket_value", "extended_value" } ) do
 		elements[id] = loaded:GetElement( id )
 	end
 
@@ -573,6 +862,18 @@ local function CreateWindow()
 			end
 		end )
 	end
+	for id, step in pairs( { age_down5 = -5, age_down = -1, age_up = 1, age_up5 = 5 } ) do
+		loaded:GetElement( id ):SetScript( "OnClick", function() StepAge( step ) end )
+	end
+	loaded:GetElement( "mix_prev" ):SetScript( "OnClick", function() StepMix( -1 ) end )
+	loaded:GetElement( "mix_next" ):SetScript( "OnClick", function() StepMix( 1 ) end )
+	for id, fields in pairs( { socket = { "type", "gem", "level" }, extended = { "extendedType", "extendedGem", "extendedLevel" } } ) do
+		loaded:GetElement( id .. "_type" ):SetScript( "OnClick", function() StepSocket( fields ) end )
+		for level = 0, #GEM_BONUS do
+			elements[id .. level] = loaded:GetElement( id .. level )
+			elements[id .. level]:SetScript( "OnClick", function() SetGem( fields, level ) end )
+		end
+	end
 	loaded:GetElement( "close" ):SetScript( "OnClick", function()
 		window:Hide()
 	end )
@@ -600,13 +901,15 @@ SlashCmdList.PRICECHECK = function( message )
 	if not window then
 		print( "Price Check: the layout didn't load" )
 	elseif command == "" then
-		print( "Price Check: /pc <item name> | <item name> +<aging> | show | hide | debug. Or Ctrl + D over an item" )
+		print( "Price Check: /pc <item name> | <item name> +<aging> | mix <name> | mix none | show | hide | debug. Or Ctrl + D over an item" )
 	elseif command == "show" then
 		window:Show()
 	elseif command == "hide" then
 		window:Hide()
 	elseif command == "debug" then
 		CopyDebug()
+	elseif command:match( "^mix%s+%S" ) then
+		FindMix( text:match( "^%S+%s+(.+)$" ) )
 	else
 		local name, age = text:match( "^(.-)%s*%+(%d+)$" )
 		name, age = name or text, tonumber( age or 0 )
