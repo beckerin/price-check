@@ -18,6 +18,7 @@ local SOCKET_NAMES = { "Ruby", "Aquamarine", "Emerald", "Topaz", "Amethyst", "Pr
 local PRISMATIC = 6               -- the socket that takes a gem of any color; the others take their own
 local GEM_SHAPES = { "triangular", "square", "pentagonal" }    -- by level, 1 to 3
 local GEM_BONUS = { "+3", "+9", "+15" }
+local STRATA = { "FULLSCREEN_DIALOG", "DIALOG", "HIGH" }    -- the first one the game takes: over its windows, such as a shop
 local ROWS = { "row_age", "row_mix", "row_socket", "row_socket_gem", "row_extended", "row_extended_gem" }
 local ROWS_TOP, ROW_HEIGHT = 100, 22    -- the rows of choices, in the window
 local BODY_HEIGHT = 148           -- the window's height under them
@@ -592,6 +593,7 @@ function ns.Lookup( item )
 	CloseMixes()
 	ShowItem( item )
 	ShowMessage( "Loading..." )
+	pcall( function() window:Raise() end )    -- over a window of the game opened since
 
 	local function Resolve()
 		ResolveSockets( item, function()
@@ -1226,6 +1228,7 @@ local function DescribePlaces()
 		cursor = Describe( { GetCursorPosition() }, 1 ),
 		screen = Describe( { C_UI.GetScreenSize() }, 1 ),
 		rects = rects,
+		layer = Answer( window, "GetFrameStrata", window ) .. Answer( window, "GetFrameLevel", window ),
 		tooltip = table.concat( methods, " " ),
 	}, 3 )
 end
@@ -1412,6 +1415,11 @@ local function CreateWindow()
 		window:Hide()
 	end )
 
+	for _, strata in ipairs( loaded.SetFrameStrata and STRATA or {} ) do
+		if pcall( function() loaded:SetFrameStrata( strata ) end ) then
+			break
+		end
+	end
 	if loaded.SetCloseOnEscape then
 		loaded:SetCloseOnEscape( true )
 	end
