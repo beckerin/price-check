@@ -21,6 +21,8 @@ local ROWS_TOP, ROW_HEIGHT = 100, 22    -- the rows of choices, in the window
 local BODY_HEIGHT = 148           -- the window's height under them
 local WINDOW_WIDTH = 300          -- as in the layout
 local HUD_GAP = 4                 -- kept clear above the game's own parts
+local MAX_LIFT = 120              -- a part that would raise the window more than this is beside the item, not under it
+local CHAT_LINE = 16              -- the height of a line in the chat, as that of an item linked there
 local CURSOR_GAP = 165            -- from the mouse to the window: half of an item's tooltip, which opens centered on it
 local CHAT_LINES = 100            -- the newest chat lines searched for an item linked there
 local ADJUST_DELAY = 0.4          -- seconds without a click before the new choice is looked up
@@ -1169,16 +1171,17 @@ local function MoveToItem( data )
 	left = math.max( 0, math.min( left, screenWidth - WINDOW_WIDTH ) )
 
 	-- The mouse may be anywhere on the item: its whole height up is never under its top edge
-	local bottom = y
+	local bottom = y - CHAT_LINE
 	if data.location ~= "CHAT" then
 		local ok, info = pcall( function() return C_Item.GetItemInfo( data.itemID or data.id ) end )
 		bottom = y - (ok and type( info ) == "table" and tonumber( info.height ) or 0)
 	end
 	bottom = math.min( bottom, screenHeight )
 
-	-- Nor over the parts at the bottom of the screen, which are drawn over the window
-	EachPart( function( _, partX, partY, width )
-		if partY > screenHeight / 2 and partX < left + WINDOW_WIDTH and partX + width > left then
+	-- Nor over the parts at the bottom of the screen, which are drawn over the window. The chat is only text behind it
+	local lowest = bottom
+	EachPart( function( name, partX, partY, width )
+		if name ~= "CHAT_LOG" and partY > lowest - MAX_LIFT and partY > screenHeight / 2 and partX < left + WINDOW_WIDTH and partX + width > left then
 			bottom = math.min( bottom, partY - HUD_GAP )
 		end
 	end )
