@@ -1226,6 +1226,9 @@ local function CreateWindow()
 		window:Hide()
 	end )
 
+	if loaded.SetCloseOnEscape then
+		loaded:SetCloseOnEscape( true )
+	end
 	loaded:SetDragArea( loaded:GetElement( "title" ) )
 	loaded:SetScript( "OnDragStop", function()
 		db.x, db.y = window:GetPosition()

@@ -1,47 +1,47 @@
 # Price Check
 
-O histórico de preços de um item no Market do Wartale, sem sair do jogo: passe o mouse sobre o item, aperte **Ctrl + D** e veja por quanto ele foi vendido, em **gold** ou em **coins**. O addon reconhece o aging, o mix e os sockets da sua cópia do item.
+The price history of any item on the Wartale Market, without leaving the game: point at an item, press **Ctrl + D** and see what it has sold for, in **gold** or **coins**. The addon recognizes the aging, mix and sockets of your copy of the item.
 
-Versão atual: **0.1.0**
+Current version: **0.1.0**
 
 ---
 
-## Sumário
+## Contents
 
-- [Instalação](#instalação)
-- [Primeiros passos](#primeiros-passos)
-- [A janela](#a-janela)
+- [Installation](#installation)
+- [Getting started](#getting-started)
+- [The window](#the-window)
 - [Ctrl + D](#ctrl--d)
-- [Busca pelo nome](#busca-pelo-nome)
-- [Aging, mix e sockets](#aging-mix-e-sockets)
-- [De onde vêm os preços](#de-onde-vêm-os-preços)
-- [Comandos](#comandos)
-- [Problemas comuns](#problemas-comuns)
-- [Desativar ou desinstalar](#desativar-ou-desinstalar)
-- [Licença e créditos](#licença-e-créditos)
+- [Searching by name](#searching-by-name)
+- [Aging, mix and sockets](#aging-mix-and-sockets)
+- [Where the prices come from](#where-the-prices-come-from)
+- [Commands](#commands)
+- [Troubleshooting](#troubleshooting)
+- [Disabling or uninstalling](#disabling-or-uninstalling)
+- [License and credits](#license-and-credits)
 
 ---
 
-## Instalação
+## Installation
 
-A pasta do addon **precisa se chamar `pricecheck`**. Com outro nome o jogo não carrega o addon.
+The addon's folder **must be named `pricecheck`**. The game won't load it under any other name.
 
-**Baixando o ZIP**
+**Downloading the ZIP**
 
-1. Na página do [repositório](https://github.com/beckerin/price-check), clique em **Code** e depois em **Download ZIP**.
-2. Extraia o arquivo.
-3. Renomeie a pasta extraída para `pricecheck`.
-4. Coloque a pasta em `addons`, dentro da pasta do jogo.
+1. On the [repository](https://github.com/beckerin/price-check) page, click **Code**, then **Download ZIP**.
+2. Extract the file.
+3. Rename the extracted folder to `pricecheck`.
+4. Put the folder in `addons`, inside the game's folder.
 
-**Usando o git**
+**Using git**
 
-Dentro da pasta `addons` do jogo (o `pricecheck` no fim dá o nome certo à pasta):
+Inside the game's `addons` folder (the `pricecheck` at the end gives the folder the right name):
 
 ```
 git clone https://github.com/beckerin/price-check.git pricecheck
 ```
 
-O resultado deve ser este:
+It should look like this:
 
 ```
 Wartale\
@@ -54,152 +54,150 @@ Wartale\
       ...
 ```
 
-**Ligue os addons no jogo:** a opção **Enable AddOns**, nas configurações (General → Personalization), vem desligada. Depois entre com um personagem. Se o jogo já estava aberto, digite `/reload` no chat.
+**Turn addons on in the game:** the **Enable AddOns** option, in the settings (General → Personalization), is off by default. Then log in with a character. If the game was already open, type `/reload` in the chat.
 
-**Atualizando:** substitua a pasta pela versão nova (ou rode `git pull` dentro dela) e digite `/reload`. As configurações são mantidas.
-
----
-
-## Primeiros passos
-
-1. Passe o mouse sobre um item da sua bolsa, ou que você esteja usando, e aperte **Ctrl + D**.
-2. A janela abre com o preço mediano e as últimas vendas.
-3. Escolha **Gold** ou **Coins** e o período.
-4. Arraste a janela pela barra de título para onde quiser.
-
-Para um item que você não tem, digite **`/pc`** e o nome dele.
-
-Os textos do addon estão em **inglês**.
+**Updating:** replace the folder with the new version (or run `git pull` inside it) and type `/reload`. Your settings are kept.
 
 ---
 
-## A janela
+## Getting started
 
-| Parte | O que mostra |
+1. Point at an item in your bag, or one you are wearing, and press **Ctrl + D**.
+2. The window opens with the median price and the latest sales.
+3. Choose **Gold** or **Coins**, and the period.
+4. Drag the window by its title bar to wherever you like.
+
+For an item you don't have, type **`/pc`** followed by its name.
+
+---
+
+## The window
+
+| Part | What it shows |
 |---|---|
-| Título | o item pesquisado, com o aging e o mix |
-| **Gold** / **Coins** | a moeda das vendas; as duas nunca são misturadas |
-| **7 days** / **30 days** / **All** | o período |
-| **Age**, **Mix**, **Socket**, **Ext.** | [o que diferencia uma cópia da outra](#aging-mix-e-sockets) |
-| **Median** | o preço mediano do período |
-| **Min**, **Max**, **sold** | o menor preço, o maior e quantas vendas houve |
-| Lista | as 5 vendas mais recentes, com data e preço |
+| Title | the item you looked up, with its aging and mix |
+| **Gold** / **Coins** | the currency of the sales; the two are never mixed |
+| **7 days** / **30 days** / **All** | the period |
+| **Age**, **Mix**, **Socket**, **Ext.** | [what sets one copy apart from another](#aging-mix-and-sockets) |
+| **Median** | the median price in the period |
+| **Min**, **Max**, **sold** | the lowest price, the highest price and the number of sales |
+| List | the 5 latest sales, with date and price |
 
-A moeda e o período ficam salvos, e também a posição para onde você arrastar a janela. O **Ctrl + D** abre a janela ao lado do item, sem mudar a posição salva.
+The currency and the period are saved, and so is the position you drag the window to. **Ctrl + D** opens the window next to the item, without changing the saved position. Press **Esc** or click the **x** to close it.
 
 ---
 
 ## Ctrl + D
 
-Com o mouse sobre um item da bolsa ou equipado, o atalho pesquisa **exatamente aquela cópia**: aging, mix, sockets e pedras já vêm preenchidos.
+With the mouse over an item in your bag or one you are wearing, the hotkey looks up **that exact copy**: its aging, mix, sockets and gems are already filled in.
 
-- Funciona também com itens **linkados no chat**. Se houver cópias diferentes do mesmo item nas últimas mensagens, o addon usa a mais recente e avisa no chat.
-- O atalho não dispara enquanto você digita no chat.
-- Se o addon não conseguir ler os dados da cópia, como pode acontecer com itens que não são seus, o título mostra **(details not read)** e o preço é o do item simples.
+- It also works on items **linked in the chat**. If recent messages have different copies of the same item, the addon uses the newest one and tells you in the chat.
+- The hotkey does nothing while you are typing in the chat.
+- If the addon can't read the copy's details, which may happen with items that aren't yours, the title shows **(details not read)** and the price is that of a plain item.
 
 ---
 
-## Busca pelo nome
+## Searching by name
 
-`/pc phantom armor` pesquisa o item simples, sem aging, mix ou sockets. Ajuste o que quiser na janela.
+`/pc phantom armor` looks up the plain item, with no aging, mix or sockets. Adjust whatever you need in the window.
 
-Alguns itens têm um `+N` no próprio nome, como **Triadic Earrings +2**. O addon procura primeiro o nome completo. Se nenhuma loja anunciar um item assim, ele tira o `+N` e avisa no chat:
+Some items have a `+N` in their own name, such as **Triadic Earrings +2**. The addon looks for the full name first. If no shop lists an item with that name, it drops the `+N` and tells you in the chat:
 
-| Você digita | O que ele busca |
+| You type | What it looks up |
 |---|---|
 | `/pc triadic earrings +2` | Triadic Earrings +2 |
-| `/pc phantom armor +15` | Phantom Armor, sem aging |
+| `/pc phantom armor +15` | Phantom Armor, with no aging |
 
-Um item só pode ser achado pelo nome **enquanto alguma loja o anuncia**. Depois de achado uma vez, ele fica salvo. Se o nome não for exato, nomes parecidos aparecem no chat.
+An item can only be found by name **while a shop lists it**. Once found, it is remembered. If the name isn't exact, similar names are shown in the chat.
 
 ---
 
-## Aging, mix e sockets
+## Aging, mix and sockets
 
-| Linha | Como usar |
+| Row | How to use it |
 |---|---|
-| **Age** | os botões `-5`, `-1`, `+1` e `+5` |
-| **Mix** | clique para abrir a lista, role com a roda do mouse e clique no mix |
-| **Socket** e **Ext.** | escolha a cor do socket e depois a pedra: `-` (vazio), `+3`, `+9` ou `+15` |
+| **Age** | the `-5`, `-1`, `+1` and `+5` buttons |
+| **Mix** | click to open the list, scroll with the mouse wheel and click a mix |
+| **Socket** and **Ext.** | choose the socket's color, then the gem: `-` (empty), `+3`, `+9` or `+15` |
 
-As cores dos sockets:
+The socket colors:
 
-| Cor | Socket |
+| Color | Socket |
 |---|---|
-| Cinza, com um `x` | nenhum |
-| Vermelho | Ruby |
-| Azul-claro | Aquamarine |
-| Verde | Emerald |
-| Laranja | Topaz |
-| Roxo | Amethyst |
-| Várias cores | Prismatic |
+| Gray, with an `x` | none |
+| Red | Ruby |
+| Light blue | Aquamarine |
+| Green | Emerald |
+| Orange | Topaz |
+| Purple | Amethyst |
+| Multicolored | Prismatic |
 
-Passe o mouse em uma cor para ver o nome.
+Point at a color to see its name.
 
-- Um item com mix não tem aging: escolher um zera o outro.
-- As linhas que não servem para o item ficam escondidas. Brincos, por exemplo, não mostram Age nem Mix.
-
----
-
-## De onde vêm os preços
-
-Da API oficial do Wartale, com as vendas do Market no jogo principal.
-
-- Só contam as vendas com **o mesmo aging, mix, sockets e pedras**. Uma combinação rara pode não ter nenhuma. Nesse caso, tente **All**, a outra moeda, ou tire a pedra.
-- Os atributos do item **não** são separados: a mediana mistura cópias boas e ruins.
-- Preços muito fora do normal são descartados pela própria API.
-- **All** começa em 01/10/2025.
-- As datas estão no horário do servidor do jogo.
+- A mixed item can't be aged: choosing one clears the other.
+- Rows that don't apply to the item are hidden. Earrings, for example, show neither Age nor Mix.
 
 ---
 
-## Comandos
+## Where the prices come from
 
-`/pricecheck` faz o mesmo que `/pc`.
+From Wartale's official API, with the Market sales of the main game.
 
-| Comando | O que faz |
+- Only sales with **the same aging, mix, sockets and gems** count. A rare combination may have none. If so, try **All**, the other currency, or remove the gem.
+- The item's stats are **not** told apart: the median mixes good and bad copies.
+- Prices far outside the usual range are dropped by the API itself.
+- **All** starts on October 1, 2025.
+- Dates are in the game server's time.
+
+---
+
+## Commands
+
+`/pricecheck` does the same as `/pc`.
+
+| Command | What it does |
 |---|---|
-| **Ctrl + D** | pesquisa o item sob o mouse |
-| `/pc` | mostra a lista de comandos |
-| `/pc <nome do item>` | pesquisa um item pelo nome |
-| `/pc show` | mostra a janela |
-| `/pc hide` | esconde a janela |
-| `/pc debug` | copia os dados do último item apontado, para relatar um problema |
+| **Ctrl + D** | looks up the item under the mouse |
+| `/pc` | shows the list of commands |
+| `/pc <item name>` | looks up an item by name |
+| `/pc show` | shows the window |
+| `/pc hide` | hides the window |
+| `/pc debug` | copies the data of the last item you pointed at, to report a problem |
 
 ---
 
-## Problemas comuns
+## Troubleshooting
 
-**O addon não aparece.** Confira se **Enable AddOns** está ligado nas configurações do jogo, se a pasta se chama `pricecheck` e se o arquivo `pricecheck.toc` está direto dentro dela. Digite `/addons` para ver o estado dele e, se estiver desativado, `/addons enable pricecheck` seguido de `/reload`.
+**The addon doesn't show up.** Check that **Enable AddOns** is on in the game's settings, that the folder is named `pricecheck` and that `pricecheck.toc` is directly inside it. Type `/addons` to see its state and, if it is disabled, `/addons enable pricecheck` followed by `/reload`.
 
-**Aparece "The web API refused access".** O servidor só libera a API para contas que têm um personagem de nível 152 ou mais. O nível exigido é definido pelo servidor e pode mudar; o addon não tem como contornar.
+**"The web API refused access".** The server only opens the API to accounts that have a character at level 152 or higher. The required level is set by the server and may change; the addon can't get around it.
 
-**Aparece "No sales for gold in this period" (ou "coins").** Ninguém vendeu essa combinação exata nessa moeda e nesse período. Veja [De onde vêm os preços](#de-onde-vêm-os-preços).
+**"No sales for gold in this period" (or "coins").** Nobody has sold that exact combination in that currency and period. See [Where the prices come from](#where-the-prices-come-from).
 
-**Aparece "Not found" ou "No exact match".** Nenhuma loja está anunciando um item com esse nome agora. Confira o nome, em inglês, ou tente mais tarde.
+**"Not found" or "No exact match".** No shop lists an item with that name right now. Check the name, or try again later.
 
-**Aparece "The mixes of this kind of item aren't known".** O addon ainda não conhece esse tipo de item. Relate o código que aparece na mensagem e o nome do item.
+**"The mixes of this kind of item aren't known".** The addon doesn't know this kind of item yet. Please report the code shown in the message and the item's name.
 
-**O item veio com o aging, o mix ou o socket errado.** Aperte **Ctrl + D** sobre ele, digite `/pc debug` e cole o texto copiado em uma [issue](https://github.com/beckerin/price-check/issues). O texto traz os dados daquele item, das outras cópias dele na sua bolsa e a lista de mixes. Se nenhuma cópia for achada, traz também um outro item da bolsa como exemplo.
-
----
-
-## Desativar ou desinstalar
-
-- Desativar: `/addons disable pricecheck` e depois `/reload`.
-- Desinstalar: apague a pasta `addons\pricecheck`.
-
-Os dados ficam na pasta de dados do jogo, em `save\addons\<sua conta>`. Apague este arquivo se quiser removê-lo também:
-
-- `SavedVariables\pricecheck.lua`: opções, posição da janela, itens já achados pelo nome e o último diagnóstico.
+**The aging, mix or socket is wrong.** Press **Ctrl + D** on the item, type `/pc debug` and paste the copied text into an [issue](https://github.com/beckerin/price-check/issues). The text has the data of that item, of its other copies in your bag, and the list of mixes. If no copy is found, it also has another item from your bag as an example. For an item linked in the chat, it includes up to 3 messages with that item and the names of who sent them: remove those if you'd rather not share them.
 
 ---
 
-## Licença e créditos
+## Disabling or uninstalling
 
-O código é livre, sob a [licença MIT](LICENSE): você pode usar, editar, republicar e criar outros addons a partir dele. Só precisa manter o aviso de copyright e o texto da licença.
+- To disable: `/addons disable pricecheck`, then `/reload`.
+- To uninstall: delete the `addons\pricecheck` folder.
 
-Este é um addon da comunidade, não um produto oficial do Wartale.
+Your data is kept in the game's data folder, in `save\addons\<your account>`. Delete this file if you want to remove it too:
 
-- Autor: Diego Paiva.
-- Partes do código vêm do [Boss Timers](https://github.com/taoalu/bosstimers), de taoalu e contribuidores (MIT).
+- `SavedVariables\pricecheck.lua`: settings, window position, items already found by name and the last debug data.
+
+---
+
+## License and credits
+
+The code is free, under the [MIT license](LICENSE): you may use, edit, republish and build other addons from it. Just keep the copyright notice and the license text.
+
+This is a community addon, not an official Wartale product.
+
+- Author: Diego Paiva.
+- Parts of the code come from [Boss Timers](https://github.com/taoalu/bosstimers), by taoalu and contributors (MIT).
