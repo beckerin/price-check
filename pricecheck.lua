@@ -109,7 +109,7 @@ end
 -- The rows to choose the aging, mix and sockets in
 local function ShowOptions( item )
 	SetText( "age_value", "+" .. (item.age or 0) )
-	SetText( "mix_value", item.mixName or (item.mix or 0) > 0 and ("Mix " .. item.mix) or "None - click to choose" )
+	SetText( "mix_value", item.mixName or (item.mix or 0) > 0 and ("Mix " .. item.mix) or item.mixLines and "Mixed - click to choose" or "None - click to choose" )
 	local sockets = item.sockets or {}
 	for _, row in ipairs( { { "socket", sockets.type, sockets.level }, { "extended", sockets.extendedType, sockets.extendedLevel } } ) do
 		local kind = row[2] or 0
@@ -130,6 +130,8 @@ local function ShowItem( item )
 	end
 	if (item.mix or 0) > 0 or item.mixName then
 		text = text .. " (" .. (item.mixName or ("mix " .. item.mix)) .. ")"
+	elseif item.mixLines then
+		text = text .. " (mixed)"
 	end
 	SetText( "item", text )
 end
@@ -376,8 +378,24 @@ local function WithMixes( item, onMixes )
 	end
 end
 
--- The mix's id from its name, or the other way round
+-- The mix's id from its name, or the other way round. For an item only known to be mixed, the mix named in its tooltip
 local function ResolveMix( item, onDone )
+	if item.mixLines then
+		WithMixes( item, function( list )
+			for _, line in ipairs( item.mixLines ) do
+				for _, entry in ipairs( list ) do
+					if NameKey( entry.name ) == NameKey( line ) then
+						item.mix, item.mixName, item.mixLines = entry.id, entry.name, nil
+						onDone()
+						return
+					end
+				end
+			end
+			ShowMessage( "This item is mixed, but its mix couldn't be read. Choose it from the list" )
+		end )
+		return
+	end
+
 	local mix = item.mix or 0
 	if (mix > 0) == (item.mixName ~= nil) or mix > 0 and not MixCategory( item.code ) then
 		onDone()
@@ -481,7 +499,7 @@ end
 
 -- A mixed item can't be aged, so each choice clears the other
 local function SetMix( mix )
-	current.mix, current.mixName = mix and mix.id or 0, mix and mix.name or nil
+	current.mix, current.mixName, current.mixLines = mix and mix.id or 0, mix and mix.name or nil, nil
 	if mix then
 		current.age = 0
 	end
@@ -494,7 +512,7 @@ local function StepAge( step )
 	end
 	current.age = math.max( 0, math.min( MAX_AGE, (current.age or 0) + step ) )
 	if current.age > 0 then
-		current.mix, current.mixName = 0, nil
+		current.mix, current.mixName, current.mixLines = 0, nil, nil
 	end
 	Adjusted()
 end
@@ -695,6 +713,28 @@ local function FindCopy( data )
 	return found
 end
 
+-- A C_Item function's answer about one copy, by its place: GetItemStats( "BAG", 4 ). nil when the game refuses
+local function AskCopy( name, data, copy )
+	local index = data.index or copy and copy.index or data.slot
+	if not (C_Item and C_Item[name] and data.location and index) then
+		return nil
+	end
+	local ok, answer = pcall( C_Item[name], data.location, index )
+	return ok and type( answer ) == "table" and answer or nil
+end
+
+-- The texts at the left of a copy's tooltip, without color codes. A mixed item has its mix's name among them
+local function TooltipTexts( data, copy )
+	local texts = {}
+	for _, line in ipairs( AskCopy( "GetItemTooltip", data, copy ) or {} ) do
+		local text = type( line ) == "table" and line.left
+		if type( text ) == "string" and text ~= "" then
+			texts[#texts + 1] = (text:gsub( "|c%x%x%x%x%x%x%x%x", "" ):gsub( "|r", "" ))
+		end
+	end
+	return texts
+end
+
 -- The fields' names are guesses from the web API and World of Warcraft's: /pc debug copies the ones the game really gives
 local function ItemFromTooltip( data )
 	local id, code = Integer( data.itemID or data.id ), data.code
@@ -707,7 +747,7 @@ local function ItemFromTooltip( data )
 		end
 	end
 
-	local copy = FindCopy( data )
+	local copy, place = FindCopy( data ), data
 	if copy then
 		data = copy
 	elseif name then
@@ -724,6 +764,10 @@ local function ItemFromTooltip( data )
 	if not id and not name then
 		return nil
 	end
+	local sockets = SocketsFromTooltip( data )
+	if not sockets.type then
+		sockets = SocketsFromTooltip( AskCopy( "GetItemStats", place, copy ) or {} )
+	end
 	local mix, mixName = Field( data, { "itemmix", "mix", "mixid" } ), Field( data, { "mixname" } )
 	if type( mix ) == "table" then
 		mix, mixName = mix.id, mixName or mix.name
@@ -732,13 +776,15 @@ local function ItemFromTooltip( data )
 	end
 	mix = Integer( mix )
 	mixName = type( mixName ) == "string" and mixName ~= "" and mixName or nil
+	local mixLines
 	if IsMarkedMixed( data, 2 ) then
-		-- The game keeps the aging and the mix's id in one place, so a mixed item's "aging" is its mix
+		-- craft = "MIXED". Its ageLevel is neither an aging nor the web API's id of the mix
+		age = 0
 		if mixName and MIXED_FLAGS[mixName:lower()] then
 			mixName = nil
 		end
 		if (mix or 0) == 0 and not mixName then
-			mix = age
+			mixLines = TooltipTexts( place, copy )
 		end
 	end
 	if (mix or 0) > 0 or mixName then
@@ -752,7 +798,8 @@ local function ItemFromTooltip( data )
 		code = code,
 		mix = mix,
 		mixName = mixName,
-		sockets = SocketsFromTooltip( data ),
+		mixLines = mixLines,
+		sockets = sockets,
 	}
 end
 
@@ -777,7 +824,7 @@ local function Answer( namespace, name, ... )
 		return "missing"
 	end
 	local answer = { pcall( namespace[name], ... ) }
-	return Describe( answer, 5 ):sub( 1, 4000 )
+	return Describe( answer, 5 ):sub( 1, 8000 )
 end
 
 -- The inventory's entries with the tooltip's id, or the first one when there is none: the whole of it would be cut
@@ -809,12 +856,10 @@ local function RecordDebug()
 		problem = hotkeyProblem,
 		item = data and Describe( data, 5 ) or "no item tooltip seen",
 		info = Answer( C_Item, "GetItemInfo", id ),
-		link = Answer( C_Item, "GetItemLink", id ),
-		tooltip = Answer( C_Item, "GetItemTooltip", id ),
+		tooltip = data and Answer( C_Item, "GetItemTooltip", data.location, data.index or data.slot ),
 		equipped = data and Answer( C_Inventory, "GetEquippedItem", data.slot ),
 		inventory = data and DescribeCopies( data ),
-		bags = Answer( C_Inventory, "GetBagInfo" ),
-		stats = Answer( C_Item, "GetItemStats", id ),
+		stats = data and Answer( C_Item, "GetItemStats", data.location, data.index or data.slot ),
 	}
 end
 
