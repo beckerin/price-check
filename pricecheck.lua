@@ -21,6 +21,7 @@ local ROWS_TOP, ROW_HEIGHT = 100, 22    -- the rows of choices, in the window
 local BODY_HEIGHT = 148           -- the window's height under them
 local WINDOW_WIDTH, WINDOW_HEIGHT = 300, 336    -- with every row shown, as in the layout
 local CURSOR_GAP = 165            -- from the mouse to the window: half of an item's tooltip, which opens centered on it
+local CHAT_LINES = 100            -- the newest chat lines searched for an item linked there
 local ADJUST_DELAY = 0.4          -- seconds without a click before the new choice is looked up
 
 local db, window, rowsList, rowTemplate, mixList, mixTemplate
@@ -194,6 +195,8 @@ local function ShowItem( item )
 		text = text .. " (" .. (item.mixName or ("mix " .. item.mix)) .. ")"
 	elseif item.mixLines then
 		text = text .. " (mixed)"
+	elseif item.unread then
+		text = text .. " (details not read)"
 	end
 	SetText( "item", text )
 end
@@ -592,6 +595,7 @@ end
 
 -- After a change to the item on show. Waits for more clicks before asking the server
 local function Adjusted()
+	current.unread = nil
 	request = request + 1
 	CloseMixes()
 	ShowItem( current )
@@ -824,6 +828,85 @@ local function TooltipTexts( data, copy )
 	return texts
 end
 
+-- The numbers in what GetMessageInfo answers that may be the line's id: its lineID, or any when none has that name
+local function LineIDs( answer )
+	local info = type( answer[2] ) == "table" and answer[2] or nil
+	local id = info and Integer( Field( info, { "lineid" } ) )
+	if id then
+		return { id }
+	end
+	local ids = {}
+	for key, value in pairs( info or answer ) do
+		if type( value ) == "number" and (info or key > 1) and value > 0 and value == math.floor( value ) then
+			ids[#ids + 1] = Integer( value )
+		end
+	end
+	return ids
+end
+
+-- Runs onLine with GetMessageInfo's answer for each of the newest chat lines, asked by index or by tab and index
+local function EachChatLine( onLine )
+	if not (C_ChatInfo and C_ChatInfo.GetNumMessages and C_ChatInfo.GetMessageInfo) then
+		return
+	end
+	local known, tab = pcall( C_ChatInfo.GetShownTab )
+	for _, arguments in ipairs( { {}, known and tab ~= nil and { tab } or nil } ) do
+		local ok, count = pcall( C_ChatInfo.GetNumMessages, unpack( arguments ) )
+		count = ok and Integer( count ) or 0
+		for i = count, math.max( 1, count - CHAT_LINES + 1 ), -1 do
+			local call = { unpack( arguments ) }
+			call[#call + 1] = i
+			local answer = { pcall( C_ChatInfo.GetMessageInfo, unpack( call ) ) }
+			if answer[1] and answer[2] ~= nil then
+				onLine( answer )
+			end
+		end
+	end
+end
+
+-- An item linked in the chat: its tooltip tells neither the copy nor the line, but GetItemTooltip answers for a line's id.
+-- The newest line with an item of this name, and whether other lines have a different copy of it
+local function FindChatPlace( name )
+	local found, text, several, tried = nil, nil, false, {}
+	EachChatLine( function( answer )
+		for _, id in ipairs( LineIDs( answer ) ) do
+			if not tried[id] then
+				tried[id] = true
+				local place = { location = "CHAT", index = id }
+				local lines, whole = AskCopy( "GetItemTooltip", place )
+				local title = lines and TooltipTexts( place )[1]
+				if title and NameKey( title ):sub( 1, #name ) == NameKey( name ) then
+					several = several or text ~= nil and text ~= whole
+					if not found or id > found.index then
+						found, text = place, whole
+					end
+				end
+			end
+		end
+	end )
+	return found, several
+end
+
+-- What the inventory would tell of a copy, from the head of its tooltip: its name, kind, and aging or mix
+local function CopyFromTexts( texts, name )
+	local copy = { ageLevel = 0 }
+	for i, text in ipairs( texts ) do
+		if text:find( "^%-%-%-" ) then
+			break
+		end
+		if i == 1 then
+			text = text:sub( #name + 1 )
+		end
+		local aging = Integer( text:match( "%+%s*(%d+)" ) )
+		if aging and aging <= MAX_AGE then
+			copy.ageLevel = aging
+		elseif i > 1 and text:lower():find( "%f[%a]mix%f[%A]" ) then
+			copy.craft = "MIXED"
+		end
+	end
+	return copy
+end
+
 -- Every text in a table, and the numbers under a name with "mix" in it: mixID = 5, or mix = { id = 5 }
 local function CollectMixHints( data, texts, ids, depth, inMix )
 	for key, value in pairs( data ) do
@@ -855,10 +938,23 @@ local function ItemFromTooltip( data )
 		end
 	end
 
-	local copy, place = FindCopy( data ), data
+	local copy, place, unread = nil, data, nil
+	if data.location == "CHAT" then
+		local line, several = FindChatPlace( name or "" )
+		if name and line then
+			place = line
+			copy = CopyFromTexts( TooltipTexts( line ), name )
+			if several then
+				print( "Price Check: the chat has different copies of this item, so this is the newest. Compare the aging and the mix" )
+			end
+		end
+	else
+		copy = FindCopy( data )
+	end
 	if copy then
 		data = copy
 	elseif name and wearable ~= false then
+		unread = true
 		print( "Price Check: this copy's aging and sockets couldn't be read, so the price is a plain one's" )
 	end
 
@@ -902,6 +998,7 @@ local function ItemFromTooltip( data )
 		age = age,
 		code = code,
 		wearable = wearable,
+		unread = unread,
 		mix = mix,
 		mixName = mixName,
 		mixLines = mixLines,
@@ -956,11 +1053,52 @@ local function DescribeCopies( data )
 	return "no such id, first entry: " .. Describe( first, 6 )
 end
 
+-- The chat lines that have the item, and only the types of the newest one: the rest is other people's talk
+local function DescribeChat( id )
+	if not (C_ChatInfo and C_ChatInfo.GetNumMessages and C_ChatInfo.GetMessageInfo) then
+		return "missing"
+	end
+	local function Types( value )
+		if type( value ) ~= "table" then
+			return type( value )
+		end
+		local types = {}
+		for key, member in pairs( value ) do
+			types[key] = type( member )
+		end
+		return types
+	end
+
+	local result = {
+		tab = Answer( C_ChatInfo, "GetShownTab" ),
+		count = Answer( C_ChatInfo, "GetNumMessages" ),
+		lines = {},
+	}
+	local ok, count = pcall( C_ChatInfo.GetNumMessages )
+	local newest = { pcall( C_ChatInfo.GetMessageInfo, ok and Integer( count ) or 1 ) }
+	result.newest = {}
+	for i, value in pairs( newest ) do
+		result.newest[i] = newest[1] and Types( value ) or tostring( value )
+	end
+	EachChatLine( function( answer )
+		local text = Describe( answer, 4 )
+		if #result.lines < 3 and text:find( tostring( id ), 1, true ) then
+			local lines = {}
+			for _, line in ipairs( LineIDs( answer ) ) do
+				lines[line] = Answer( C_Item, "GetItemTooltip", "CHAT", line ):sub( -900 )
+			end
+			result.lines[#result.lines + 1] = { info = text:sub( 1, 900 ), tooltips = lines }
+		end
+	end )
+	return Describe( result, 5 )
+end
+
 local function RecordDebug()
 	local data = hovered and hovered.data
 	local id = data and (data.itemID or data.id)
 	db.debug = {
 		problem = hotkeyProblem,
+		chat = data and data.location == "CHAT" and DescribeChat( id ) or nil,
 		item = data and Describe( data, 5 ) or "no item tooltip seen",
 		info = Answer( C_Item, "GetItemInfo", id ),
 		tooltip = data and Answer( C_Item, "GetItemTooltip", data.location, data.index or data.slot ),

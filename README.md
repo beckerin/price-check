@@ -93,8 +93,9 @@ A moeda e o período ficam salvos, e também a posição para onde você arrasta
 
 Com o mouse sobre um item da bolsa ou equipado, o atalho pesquisa **exatamente aquela cópia**: aging, mix, sockets e pedras já vêm preenchidos.
 
+- Funciona também com itens **linkados no chat**. Se houver cópias diferentes do mesmo item nas últimas mensagens, o addon usa a mais recente e avisa no chat.
 - O atalho não dispara enquanto você digita no chat.
-- Se o addon não conseguir ler os dados da cópia, como pode acontecer com itens que não são seus, um aviso aparece no chat e o preço é o do item simples.
+- Se o addon não conseguir ler os dados da cópia, como pode acontecer com itens que não são seus, o título mostra **(details not read)** e o preço é o do item simples.
 
 ---
 
