@@ -331,7 +331,31 @@ local function ItemFromTooltip( data )
 	if not id and not name then
 		return nil
 	end
-	return { id = id, name = name, age = age, mix = Integer( data.itemMix or data.mix ) }
+	-- By name when there is one, as /pc does: the tooltip's id found no sales for an item that /pc finds
+	return { id = not name and id or nil, name = name, age = age, mix = Integer( data.itemMix or data.mix ) }
+end
+
+-- As text, for SavedVariables
+local function Describe( value, depth )
+	if type( value ) ~= "table" or depth == 0 then
+		return tostring( value )
+	end
+	local parts = {}
+	for key, member in pairs( value ) do
+		if type( member ) ~= "function" then
+			parts[#parts + 1] = tostring( key ) .. "=" .. Describe( member, depth - 1 )
+		end
+	end
+	table.sort( parts )
+	return "{ " .. table.concat( parts, ", " ) .. " }"
+end
+
+local function RecordDebug()
+	db.debug = {
+		problem = hotkeyProblem,
+		types = Describe( Enum and Enum.TooltipDataType, 1 ),
+		item = hovered and Describe( hovered.data, 4 ) or "no item tooltip seen",
+	}
 end
 
 local function LookupHovered()
@@ -344,6 +368,7 @@ local function LookupHovered()
 		return
 	end
 
+	RecordDebug()
 	local item = ItemFromTooltip( hovered.data )
 	if item then
 		ns.Lookup( item )
@@ -375,27 +400,10 @@ local function SetupHotkey()
 	keys:EnableKeyboard( true )
 end
 
--- As text, for SavedVariables
-local function Describe( value, depth )
-	if type( value ) ~= "table" or depth == 0 then
-		return tostring( value )
+local function PrintDebug()
+	if hovered or not db.debug then
+		RecordDebug()
 	end
-	local parts = {}
-	for key, member in pairs( value ) do
-		if type( member ) ~= "function" then
-			parts[#parts + 1] = tostring( key ) .. "=" .. Describe( member, depth - 1 )
-		end
-	end
-	table.sort( parts )
-	return "{ " .. table.concat( parts, ", " ) .. " }"
-end
-
-local function SaveDebug()
-	db.debug = {
-		problem = hotkeyProblem,
-		types = Describe( Enum and Enum.TooltipDataType, 1 ),
-		item = hovered and Describe( hovered.data, 4 ) or "no item tooltip seen",
-	}
 	print( "Price Check: item: " .. db.debug.item:sub( 1, 300 ) )
 	print( "Price Check: " .. (hotkeyProblem and ("hotkey off: " .. hotkeyProblem .. ". ") or "") .. "Type /reload to save the details" )
 end
@@ -459,7 +467,7 @@ SlashCmdList.PRICECHECK = function( message )
 	elseif command == "hide" then
 		window:Hide()
 	elseif command == "debug" then
-		SaveDebug()
+		PrintDebug()
 	else
 		local name, age = text:match( "^(.-)%s*%+(%d+)$" )
 		name, age = name or text, tonumber( age or 0 )
