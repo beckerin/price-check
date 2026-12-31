@@ -27,75 +27,91 @@
 					<Button id="lifetime" class="button period" positioning="Relative">
 						<Elements><Text class="button_text" positioning="Relative">All</Text></Elements>
 					</Button>
-					<Text class="label row_age" positioning="Relative">Age</Text>
-					<Button id="age_down5" class="button row_age" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">-5</Text></Elements>
-					</Button>
-					<Button id="age_down" class="button row_age" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">-1</Text></Elements>
-					</Button>
-					<Text id="age_value" class="value row_age" positioning="Relative" />
-					<Button id="age_up" class="button row_age" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">+1</Text></Elements>
-					</Button>
-					<Button id="age_up5" class="button row_age" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">+5</Text></Elements>
-					</Button>
-					<Text class="label row_mix" positioning="Relative">Mix</Text>
-					<Button id="mix_open" class="button row_mix" positioning="Relative">
+					<Container id="row_age" class="option" positioning="Relative">
 						<Elements>
-							<Text id="mix_value" class="button_text" positioning="Relative">None</Text>
-							<Text id="mix_arrow" class="button_text" positioning="Relative">v</Text>
+							<Text class="label" positioning="Relative">Age</Text>
+							<Button id="age_down5" class="button" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">-5</Text></Elements>
+							</Button>
+							<Button id="age_down" class="button" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">-1</Text></Elements>
+							</Button>
+							<Text id="age_value" class="value" positioning="Relative" />
+							<Button id="age_up" class="button" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">+1</Text></Elements>
+							</Button>
+							<Button id="age_up5" class="button" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">+5</Text></Elements>
+							</Button>
 						</Elements>
-					</Button>
-					<Text class="label row_socket" positioning="Relative">Socket</Text>
-					<Button id="socket_type0" class="color color0 row_socket" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">x</Text></Elements>
-					</Button>
-					<Button id="socket_type1" class="color color1 row_socket" positioning="Relative" />
-					<Button id="socket_type2" class="color color2 row_socket" positioning="Relative" />
-					<Button id="socket_type3" class="color color3 row_socket" positioning="Relative" />
-					<Button id="socket_type4" class="color color4 row_socket" positioning="Relative" />
-					<Button id="socket_type5" class="color color5 row_socket" positioning="Relative" />
-					<Button id="socket_type6" class="color color6 row_socket" positioning="Relative">
-						<Elements><Container class="hole" positioning="Relative" /></Elements>
-					</Button>
-					<Button id="socket0" class="button row_socket gem gem0" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">-</Text></Elements>
-					</Button>
-					<Button id="socket1" class="button row_socket gem gem1" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">+3</Text></Elements>
-					</Button>
-					<Button id="socket2" class="button row_socket gem gem2" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">+9</Text></Elements>
-					</Button>
-					<Button id="socket3" class="button row_socket gem gem3" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">+15</Text></Elements>
-					</Button>
-					<Text class="label row_extended" positioning="Relative">Ext.</Text>
-					<Button id="extended_type0" class="color color0 row_extended" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">x</Text></Elements>
-					</Button>
-					<Button id="extended_type1" class="color color1 row_extended" positioning="Relative" />
-					<Button id="extended_type2" class="color color2 row_extended" positioning="Relative" />
-					<Button id="extended_type3" class="color color3 row_extended" positioning="Relative" />
-					<Button id="extended_type4" class="color color4 row_extended" positioning="Relative" />
-					<Button id="extended_type5" class="color color5 row_extended" positioning="Relative" />
-					<Button id="extended_type6" class="color color6 row_extended" positioning="Relative">
-						<Elements><Container class="hole" positioning="Relative" /></Elements>
-					</Button>
-					<Button id="extended0" class="button row_extended gem gem0" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">-</Text></Elements>
-					</Button>
-					<Button id="extended1" class="button row_extended gem gem1" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">+3</Text></Elements>
-					</Button>
-					<Button id="extended2" class="button row_extended gem gem2" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">+9</Text></Elements>
-					</Button>
-					<Button id="extended3" class="button row_extended gem gem3" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">+15</Text></Elements>
-					</Button>
+					</Container>
+					<Container id="row_mix" class="option" positioning="Relative">
+						<Elements>
+							<Text class="label" positioning="Relative">Mix</Text>
+							<Button id="mix_open" class="button" positioning="Relative">
+								<Elements>
+									<Text id="mix_value" class="button_text" positioning="Relative">None</Text>
+									<Text id="mix_arrow" class="button_text" positioning="Relative">v</Text>
+								</Elements>
+							</Button>
+						</Elements>
+					</Container>
+					<Container id="row_socket" class="option" positioning="Relative">
+						<Elements>
+							<Text class="label" positioning="Relative">Socket</Text>
+							<Button id="socket_type0" class="color color0" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">x</Text></Elements>
+							</Button>
+							<Button id="socket_type1" class="color color1" positioning="Relative" />
+							<Button id="socket_type2" class="color color2" positioning="Relative" />
+							<Button id="socket_type3" class="color color3" positioning="Relative" />
+							<Button id="socket_type4" class="color color4" positioning="Relative" />
+							<Button id="socket_type5" class="color color5" positioning="Relative" />
+							<Button id="socket_type6" class="color color6" positioning="Relative">
+								<Elements><Container class="hole" positioning="Relative" /></Elements>
+							</Button>
+							<Button id="socket0" class="button gem gem0" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">-</Text></Elements>
+							</Button>
+							<Button id="socket1" class="button gem gem1" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">+3</Text></Elements>
+							</Button>
+							<Button id="socket2" class="button gem gem2" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">+9</Text></Elements>
+							</Button>
+							<Button id="socket3" class="button gem gem3" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">+15</Text></Elements>
+							</Button>
+						</Elements>
+					</Container>
+					<Container id="row_extended" class="option" positioning="Relative">
+						<Elements>
+							<Text class="label" positioning="Relative">Ext.</Text>
+							<Button id="extended_type0" class="color color0" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">x</Text></Elements>
+							</Button>
+							<Button id="extended_type1" class="color color1" positioning="Relative" />
+							<Button id="extended_type2" class="color color2" positioning="Relative" />
+							<Button id="extended_type3" class="color color3" positioning="Relative" />
+							<Button id="extended_type4" class="color color4" positioning="Relative" />
+							<Button id="extended_type5" class="color color5" positioning="Relative" />
+							<Button id="extended_type6" class="color color6" positioning="Relative">
+								<Elements><Container class="hole" positioning="Relative" /></Elements>
+							</Button>
+							<Button id="extended0" class="button gem gem0" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">-</Text></Elements>
+							</Button>
+							<Button id="extended1" class="button gem gem1" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">+3</Text></Elements>
+							</Button>
+							<Button id="extended2" class="button gem gem2" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">+9</Text></Elements>
+							</Button>
+							<Button id="extended3" class="button gem gem3" positioning="Relative">
+								<Elements><Text class="button_text" positioning="Relative">+15</Text></Elements>
+							</Button>
+						</Elements>
+					</Container>
 					<Container id="body" positioning="Relative">
 						<Elements>
 							<Text id="median" positioning="Relative" />

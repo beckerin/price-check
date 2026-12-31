@@ -17,10 +17,13 @@ local CURRENCY_NAMES = { GOLD = "gold", COINS = "coins" }
 local SOCKET_NAMES = { "Ruby", "Aquamarine", "Emerald", "Topaz", "Amethyst", "Prismatic" }    -- by the API's socket type
 local GEM_SHAPES = { "triangular", "square", "pentagonal" }    -- by level, 1 to 3
 local GEM_BONUS = { "+3", "+9", "+15" }
+local ROWS_TOP, ROW_HEIGHT = 100, 22    -- the rows of choices, in the window
+local BODY_HEIGHT = 148           -- the window's height under them
 local ADJUST_DELAY = 0.4          -- seconds without a click before the new choice is looked up
 
 local db, window, rowsList, rowTemplate, mixList, mixTemplate
 local mixesOpen = false
+local mixes = {}                  -- category -> { { id, name } }, by name
 local elements, shownText, rows = {}, {}, {}
 
 local current                     -- the item on show: { id, name, age, mix, sockets }
@@ -106,8 +109,65 @@ local function CloseMixes()
 	end
 end
 
+-- The API's mix category of an item code, such as DA126. Costumes (DC) mix as armors do. nil for what can't be mixed
+local function MixCategory( code )
+	code = tostring( code or "" ):lower()
+	if code:sub( 1, 1 ) == "w" then
+		return 1
+	elseif code:sub( 1, 3 ) == "oa2" then
+		return 5
+	end
+	return ({ da = 2, dc = 2, ds = 3, om = 4, dg = 6, db = 7, oa = 8, ["or"] = 9, os = 10 })[code:sub( 1, 2 )]
+end
+
+-- Whether an item can have an aging, a mix and sockets, by its code: a row of no use is hidden. An unknown code hides none
+local AGED_KINDS = { da = true, dc = true, ds = true, db = true, dg = true, om = true }
+
+local function Abilities( item )
+	local code = tostring( item.code or "" ):lower()
+	if code == "" then
+		return true, true, true
+	end
+	local category = MixCategory( code )
+	local gear = code:find( "^[wdo]" ) ~= nil or item.wearable == true
+	local ages = code:find( "^w" ) ~= nil or code:find( "^oa2" ) ~= nil or AGED_KINDS[code:sub( 1, 2 )] == true
+	if not code:find( "^[wdo]" ) then
+		ages = gear    -- a kind of gear not known here, such as a mount's
+	end
+	return ages, category ~= nil and not (mixes[category] and #mixes[category] == 0), gear
+end
+
+-- Shows the rows an item can use, one under the other, and fits the window to them
+local function LayoutRows( item )
+	local ages, mixed, socketed = Abilities( item )
+	local sockets = item.sockets or {}
+	local shown = {
+		row_age = ages or (item.age or 0) > 0,
+		row_mix = mixed or (item.mix or 0) > 0 or item.mixName ~= nil or item.mixLines ~= nil,
+		row_socket = socketed or (sockets.type or 0) > 0 or (sockets.extendedType or 0) > 0,
+	}
+	shown.row_extended = shown.row_socket
+
+	local top = ROWS_TOP
+	for _, id in ipairs( { "row_age", "row_mix", "row_socket", "row_extended" } ) do
+		elements[id]:SetShown( shown[id] )
+		if shown[id] then
+			elements[id]:SetStyle( ("top: %dpx"):format( top ) )
+			top = top + ROW_HEIGHT
+			if id == "row_mix" then
+				mixList:SetStyle( ("top: %dpx; height: %dpx"):format( top - 1, -top - 4 ) )
+			end
+		end
+	end
+	for _, id in ipairs( { "body", "status" } ) do
+		elements[id]:SetStyle( ("top: %dpx; height: %dpx"):format( top + 2, -top - 7 ) )
+	end
+	window:SetStyle( ("height: %dpx"):format( top + BODY_HEIGHT ) )
+end
+
 -- The rows to choose the aging, mix and sockets in
 local function ShowOptions( item )
+	LayoutRows( item )
 	SetText( "age_value", "+" .. (item.age or 0) )
 	SetText( "mix_value", item.mixName or (item.mix or 0) > 0 and ("Mix " .. item.mix) or item.mixLines and "Mixed - click to choose" or "None - click to choose" )
 	local sockets = item.sockets or {}
@@ -318,7 +378,6 @@ local function FindItem( name, onFound, onMissing )
 end
 
 local gems                        -- socket type -> level -> the gem's id
-local mixes = {}                  -- category -> { { id, name } }, by name
 
 local function WithGems( onGems )
 	if gems then
@@ -347,17 +406,6 @@ local function WithGems( onGems )
 	end )
 end
 
--- The API's mix category of an item code, such as DA126. Costumes (DC) mix as armors do. nil for what can't be mixed
-local function MixCategory( code )
-	code = tostring( code or "" ):lower()
-	if code:sub( 1, 1 ) == "w" then
-		return 1
-	elseif code:sub( 1, 3 ) == "oa2" then
-		return 5
-	end
-	return ({ da = 2, dc = 2, ds = 3, om = 4, dg = 6, db = 7, oa = 8, ["or"] = 9, os = 10 })[code:sub( 1, 2 )]
-end
-
 local function WithMixes( item, onMixes )
 	local category = MixCategory( item.code )
 	if not category then
@@ -376,6 +424,9 @@ local function WithMixes( item, onMixes )
 				return a.name == b.name and a.id < b.id or a.name < b.name
 			end )
 			mixes[category] = list
+			if #list == 0 then
+				LayoutRows( item )
+			end
 			onMixes( list )
 		end )
 	end
@@ -497,8 +548,8 @@ local function ResolveSockets( item, onDone )
 	end )
 end
 
--- aged: { name, age }, what to look for when no item has the name: "+2" may be a part of it or an aging
--- item: { id or name, aged, code, age, mix, mixName, sockets = { type, gem, level, extendedType, extendedGem, extendedLevel } }
+-- base: the name to look for when no item has the whole one: a "+2" may be a part of it or an aging
+-- item: { id or name, base, code, age, mix, mixName, sockets = { type, gem, level, extendedType, extendedGem, extendedLevel } }
 function ns.Lookup( item )
 	if not window then
 		return
@@ -524,14 +575,15 @@ function ns.Lookup( item )
 		Resolve()
 	else
 		local function Found( id, name, code )
-			item.id, item.name, item.code, item.aged = id, name, item.code or code, nil
+			item.id, item.name, item.code, item.base = id, name, item.code or code, nil
 			Resolve()
 		end
-		local aged = item.aged
-		FindItem( item.name, Found, aged and function()
-			item.name, item.age, item.aged = aged.name, aged.age, nil
+		local base = item.base
+		FindItem( item.name, Found, base and function()
+			print( ("Price Check: no shop lists \"%s\", so this is \"%s\""):format( item.name, base ) )
+			item.name, item.base = base, nil
 			ShowItem( item )
-			FindItem( item.name, Found )
+			FindItem( base, Found )
 		end )
 	end
 end
@@ -583,6 +635,7 @@ local function ToggleMixes()
 		return
 	elseif mixesOpen then
 		CloseMixes()
+		LayoutRows( current )
 		return
 	end
 	WithMixes( current, function( list )
@@ -602,40 +655,9 @@ local function ToggleMixes()
 		end
 		mixesOpen = true
 		window:SetClass( "mixing", true )
-	end )
-end
-
--- /pc mix <part of a name>
-local function FindMix( text )
-	if not current then
-		print( "Price Check: look an item up first" )
-		return
-	end
-	local wanted = NameKey( text )
-	if wanted == "none" then
-		SetMix( nil )
-		return
-	end
-	WithMixes( current, function( list )
-		local found = {}
-		for _, mix in ipairs( list ) do
-			local key = NameKey( mix.name )
-			if key == wanted then
-				SetMix( mix )
-				return
-			elseif key:find( wanted, 1, true ) then
-				found[#found + 1] = mix
-			end
-		end
-		if #found == 1 then
-			SetMix( found[1] )
-			return
-		end
-		local names = {}
-		for i = 1, math.min( #found, SUGGESTIONS ) do
-			names[i] = found[i].name
-		end
-		print( "Price Check: " .. (#found == 0 and "no such mix for this item" or "which mix? " .. table.concat( names, ", " )) )
+		-- SetShown may outweigh the style sheet, which hides these too
+		elements.row_socket:SetShown( false )
+		elements.row_extended:SetShown( false )
 	end )
 end
 
@@ -819,19 +841,22 @@ end
 -- The fields' names are guesses from the web API and World of Warcraft's: /pc debug copies the ones the game really gives
 local function ItemFromTooltip( data )
 	local id, code = Integer( data.itemID or data.id ), data.code
-	local name = type( data.name ) == "string" and data.name or nil
-	if not name and id and C_Item and C_Item.GetItemInfo then
+	local name, wearable = type( data.name ) == "string" and data.name or nil, nil
+	if id and C_Item and C_Item.GetItemInfo then
 		local ok, info = pcall( C_Item.GetItemInfo, id )
 		if ok then
-			info = type( info ) == "table" and (info.name or info.itemName) or info
-			name = type( info ) == "string" and info or nil
+			if type( info ) == "table" then
+				wearable = type( info.slots ) == "table" and next( info.slots ) ~= nil
+				info = info.name or info.itemName
+			end
+			name = name or type( info ) == "string" and info or nil
 		end
 	end
 
 	local copy, place = FindCopy( data ), data
 	if copy then
 		data = copy
-	elseif name then
+	elseif name and wearable ~= false then
 		print( "Price Check: this copy's aging and sockets couldn't be read, so the price is a plain one's" )
 	end
 
@@ -874,6 +899,7 @@ local function ItemFromTooltip( data )
 		name = name,
 		age = age,
 		code = code,
+		wearable = wearable,
 		mix = mix,
 		mixName = mixName,
 		mixLines = mixLines,
@@ -1001,7 +1027,7 @@ end
 
 local function CreateWindow()
 	local loaded = C_UI.LoadWindow( "pricecheck.uiml", "pricecheck.uiss" )
-	for _, id in ipairs( { "item", "median", "stats", "status", "age_value", "mix_value" } ) do
+	for _, id in ipairs( { "item", "median", "stats", "status", "age_value", "mix_value", "row_age", "row_mix", "row_socket", "row_extended", "body" } ) do
 		elements[id] = loaded:GetElement( id )
 	end
 
@@ -1075,23 +1101,17 @@ SlashCmdList.PRICECHECK = function( message )
 	if not window then
 		print( "Price Check: the layout didn't load" )
 	elseif command == "" then
-		print( "Price Check: /pc <item name> | <item name> +<aging> | mix <name> | mix none | show | hide | debug. Or Ctrl + D over an item" )
+		print( "Price Check: /pc <item name> | show | hide | debug. Or Ctrl + D over an item" )
 	elseif command == "show" then
 		window:Show()
 	elseif command == "hide" then
 		window:Hide()
 	elseif command == "debug" then
 		CopyDebug()
-	elseif command:match( "^mix%s+%S" ) then
-		FindMix( text:match( "^%S+%s+(.+)$" ) )
 	else
-		local name, age = text:match( "^(.-)%s*%+(%d+)$" )
-		age = tonumber( age )
-		if name == "" or age and age > MAX_AGE then
-			print( "Price Check: the aging goes after the name, from +0 to +" .. MAX_AGE )
-			return
-		end
-		ns.Lookup( { name = text, aged = name and { name = name, age = age } } )
+		-- Only the item: its aging, mix and sockets are chosen in the window
+		local base = text:match( "^(.-)%s*%+%d+$" )
+		ns.Lookup( { name = text, base = base ~= "" and base or nil } )
 	end
 end
 
