@@ -19,12 +19,14 @@ local GEM_SHAPES = { "triangular", "square", "pentagonal" }    -- by level, 1 to
 local GEM_BONUS = { "+3", "+9", "+15" }
 local ROWS_TOP, ROW_HEIGHT = 100, 22    -- the rows of choices, in the window
 local BODY_HEIGHT = 148           -- the window's height under them
-local WINDOW_WIDTH, WINDOW_HEIGHT = 300, 336    -- with every row shown, as in the layout
+local WINDOW_WIDTH = 300          -- as in the layout
+local HUD_GAP = 4                 -- kept clear above the game's own parts
 local CURSOR_GAP = 165            -- from the mouse to the window: half of an item's tooltip, which opens centered on it
 local CHAT_LINES = 100            -- the newest chat lines searched for an item linked there
 local ADJUST_DELAY = 0.4          -- seconds without a click before the new choice is looked up
 
 local db, window, rowsList, rowTemplate, mixList, mixTemplate
+local windowHeight = 336          -- as in the layout, with every row; then set by LayoutRows
 local mixesOpen = false
 local mixes = {}                  -- category -> { { id, name } }, by name
 local elements, shownText, rows = {}, {}, {}
@@ -165,7 +167,8 @@ local function LayoutRows( item )
 	for _, id in ipairs( { "body", "status" } ) do
 		elements[id]:SetStyle( ("top: %dpx; height: %dpx"):format( top + 2, -top - 7 ) )
 	end
-	window:SetStyle( ("height: %dpx"):format( top + BODY_HEIGHT ) )
+	windowHeight = top + BODY_HEIGHT
+	window:SetStyle( ("height: %dpx"):format( windowHeight ) )
 end
 
 -- The rows to choose the aging, mix and sockets in
@@ -1082,11 +1085,43 @@ local function DescribeChat( name )
 	return Describe( result, 5 )
 end
 
+-- What the game tells of where things are on the screen
+local function DescribePlaces()
+	local tooltip = hovered and hovered.tooltip
+	local methods = {}
+	pcall( function()
+		local meta = getmetatable( tooltip )
+		for _, object in pairs( { tooltip, meta and meta.__index } ) do
+			for name in pairs( type( object ) == "table" and object or {} ) do
+				methods[#methods + 1] = tostring( name )
+			end
+		end
+	end )
+	table.sort( methods )
+
+	local parts, rects = C_GameUI and C_GameUI.GetPartRect and {} or nil, {}
+	local ok, list = pcall( function() return C_GameUI.GetParts() end )
+	for key, part in pairs( ok and type( list ) == "table" and list or {} ) do
+		local name = type( part ) == "table" and (part.name or part.id or part.part) or type( part ) == "string" and part or key
+		rects[tostring( name )] = Answer( C_GameUI, "GetPartRect", name )
+	end
+	return Describe( {
+		cursor = Describe( { GetCursorPosition() }, 1 ),
+		screen = Describe( { C_UI.GetScreenSize() }, 1 ),
+		parts = parts and Answer( C_GameUI, "GetParts" ):sub( 1, 1500 ),
+		rects = rects,
+		controls = Answer( C_GameUI, "GetWindowControls" ):sub( 1, 1500 ),
+		inventoryControls = Answer( C_GameUI, "GetWindowControls", "INVENTORY" ):sub( 1, 1500 ),
+		tooltip = table.concat( methods, " " ),
+	}, 3 )
+end
+
 local function RecordDebug()
 	local data = hovered and hovered.data
 	local id = data and (data.itemID or data.id)
 	db.debug = {
 		problem = hotkeyProblem,
+		places = DescribePlaces(),
 		chat = data and data.location == "CHAT" and DescribeChat( ItemName( id ) or "?" ) or nil,
 		item = data and Describe( data, 5 ) or "no item tooltip seen",
 		info = Answer( C_Item, "GetItemInfo", id ),
@@ -1097,8 +1132,31 @@ local function RecordDebug()
 	}
 end
 
--- Beside the item's tooltip: at its right, or at its left where the screen ends. A place chosen by dragging stays saved
-local function MoveToCursor()
+-- Runs onPart with the place of each part of the game's interface that is drawn: its name, x, y, width, height
+local function EachPart( onPart )
+	if not (C_GameUI and C_GameUI.GetPartRect) then
+		return
+	end
+	-- GetParts may list names, or tables with one. These are the ones Boss Timers knows
+	local names = { MENU_BAR = true, POTION_BELT = true, ACTION_BAR = true }
+	local ok, parts = pcall( function() return C_GameUI.GetParts() end )
+	for key, part in pairs( ok and type( parts ) == "table" and parts or {} ) do
+		local name = type( part ) == "table" and (part.name or part.id or part.part) or type( part ) == "string" and part or key
+		if type( name ) == "string" then
+			names[name] = true
+		end
+	end
+	for name in pairs( names ) do
+		local found, x, y, width, height = pcall( C_GameUI.GetPartRect, name )
+		if found and tonumber( x ) and tonumber( y ) and tonumber( width ) and tonumber( height ) then
+			onPart( name, x, y, width, height )
+		end
+	end
+end
+
+-- Beside the item's tooltip: at its right, or at its left where the screen ends. The game doesn't tell where the tooltip
+-- is, but it stands on the item's top edge, centered. A place chosen by dragging stays saved
+local function MoveToItem( data )
 	local x, y = GetCursorPosition()
 	local screenWidth, screenHeight = C_UI.GetScreenSize()
 	if not (x and y and screenWidth and screenHeight) then
@@ -1109,8 +1167,22 @@ local function MoveToCursor()
 		left = x - CURSOR_GAP - WINDOW_WIDTH
 	end
 	left = math.max( 0, math.min( left, screenWidth - WINDOW_WIDTH ) )
-	local top = math.max( 0, math.min( y - WINDOW_HEIGHT, screenHeight - WINDOW_HEIGHT ) )
-	window:SetPosition( math.floor( left ), math.floor( top ) )
+
+	-- The mouse may be anywhere on the item: its whole height up is never under its top edge
+	local bottom = y
+	if data.location ~= "CHAT" then
+		local ok, info = pcall( function() return C_Item.GetItemInfo( data.itemID or data.id ) end )
+		bottom = y - (ok and type( info ) == "table" and tonumber( info.height ) or 0)
+	end
+	bottom = math.min( bottom, screenHeight )
+
+	-- Nor over the parts at the bottom of the screen, which are drawn over the window
+	EachPart( function( _, partX, partY, width )
+		if partY > screenHeight / 2 and partX < left + WINDOW_WIDTH and partX + width > left then
+			bottom = math.min( bottom, partY - HUD_GAP )
+		end
+	end )
+	window:SetPosition( math.floor( left ), math.floor( math.max( 0, bottom - windowHeight ) ) )
 end
 
 local function LookupHovered()
@@ -1126,10 +1198,11 @@ local function LookupHovered()
 	RecordDebug()
 	local item = ItemFromTooltip( hovered.data )
 	if item then
+		local data = hovered.data
+		ns.Lookup( item )    -- first, as it sets the window's height
 		if window then
-			MoveToCursor()
+			MoveToItem( data )
 		end
-		ns.Lookup( item )
 	else
 		print( "Price Check: the game didn't say which item this is. Type /pc debug" )
 	end
@@ -1174,7 +1247,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 
 local function CreateWindow()
-	local loaded = C_UI.LoadWindow( "pricecheck.uiml", "pricecheck.uiss" )
+	local loaded = C_UI.LoadWindow( "price-check.uiml", "price-check.uiss" )
 	for _, id in ipairs( { "item", "median", "stats", "status", "age_value", "mix_value", "row_age", "row_mix", "row_socket", "row_extended", "body" } ) do
 		elements[id] = loaded:GetElement( id )
 	end

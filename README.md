@@ -24,21 +24,21 @@ Current version: **0.1.0**
 
 ## Installation
 
-The addon's folder **must be named `pricecheck`**. The game won't load it under any other name.
+The addon's folder **must be named `price-check`**. The game won't load it under any other name.
 
 **Downloading the ZIP**
 
 1. On the [repository](https://github.com/beckerin/price-check) page, click **Code**, then **Download ZIP**.
 2. Extract the file.
-3. Rename the extracted folder to `pricecheck`.
+3. Rename the extracted folder to `price-check` (GitHub adds the branch's name to it, as in `price-check-main`).
 4. Put the folder in `addons`, inside the game's folder.
 
 **Using git**
 
-Inside the game's `addons` folder (the `pricecheck` at the end gives the folder the right name):
+Inside the game's `addons` folder:
 
 ```
-git clone https://github.com/beckerin/price-check.git pricecheck
+git clone https://github.com/beckerin/price-check.git
 ```
 
 It should look like this:
@@ -46,11 +46,11 @@ It should look like this:
 ```
 Wartale\
   addons\
-    pricecheck\
-      pricecheck.toc
-      pricecheck.lua
-      pricecheck.uiml
-      pricecheck.uiss
+    price-check\
+      price-check.toc
+      price-check.lua
+      price-check.uiml
+      price-check.uiss
       ...
 ```
 
@@ -168,7 +168,7 @@ From Wartale's official API, with the Market sales of the main game.
 
 ## Troubleshooting
 
-**The addon doesn't show up.** Check that **Enable AddOns** is on in the game's settings, that the folder is named `pricecheck` and that `pricecheck.toc` is directly inside it. Type `/addons` to see its state and, if it is disabled, `/addons enable pricecheck` followed by `/reload`.
+**The addon doesn't show up.** Check that **Enable AddOns** is on in the game's settings, that the folder is named `price-check` and that `price-check.toc` is directly inside it. Type `/addons` to see its state and, if it is disabled, `/addons enable price-check` followed by `/reload`.
 
 **"The web API refused access".** The server only opens the API to accounts that have a character at level 152 or higher. The required level is set by the server and may change; the addon can't get around it.
 
@@ -184,12 +184,12 @@ From Wartale's official API, with the Market sales of the main game.
 
 ## Disabling or uninstalling
 
-- To disable: `/addons disable pricecheck`, then `/reload`.
-- To uninstall: delete the `addons\pricecheck` folder.
+- To disable: `/addons disable price-check`, then `/reload`.
+- To uninstall: delete the `addons\price-check` folder.
 
 Your data is kept in the game's data folder, in `save\addons\<your account>`. Delete this file if you want to remove it too:
 
-- `SavedVariables\pricecheck.lua`: settings, window position, items already found by name and the last debug data.
+- `SavedVariables\price-check.lua`: settings, window position, items already found by name and the last debug data.
 
 ---
 
