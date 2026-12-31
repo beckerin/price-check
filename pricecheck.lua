@@ -806,7 +806,7 @@ local function AskCopy( name, data, copy )
 	if not (C_Item and C_Item[name] and data.location and index) then
 		return nil
 	end
-	local ok, answer, more = pcall( C_Item[name], data.location, index )
+	local ok, answer, more = pcall( C_Item[name], data.location, index, data.link )
 	if ok and type( answer ) == "table" then
 		return answer, more
 	end
@@ -828,58 +828,60 @@ local function TooltipTexts( data, copy )
 	return texts
 end
 
--- The numbers in what GetMessageInfo answers that may be the line's id: its lineID, or any when none has that name
-local function LineIDs( answer )
-	local info = type( answer[2] ) == "table" and answer[2] or nil
-	local id = info and Integer( Field( info, { "lineid" } ) )
-	if id then
-		return { id }
-	end
-	local ids = {}
-	for key, value in pairs( info or answer ) do
-		if type( value ) == "number" and (info or key > 1) and value > 0 and value == math.floor( value ) then
-			ids[#ids + 1] = Integer( value )
-		end
-	end
-	return ids
-end
-
--- Runs onLine with GetMessageInfo's answer for each of the newest chat lines, asked by index or by tab and index
+-- Runs onLine with the newest lines of the chat's tab on show: { lineID, event, text, spans = { { kind = "TEXT", text } } }
 local function EachChatLine( onLine )
-	if not (C_ChatInfo and C_ChatInfo.GetNumMessages and C_ChatInfo.GetMessageInfo) then
+	if not (C_ChatInfo and C_ChatInfo.GetShownTab and C_ChatInfo.GetNumMessages and C_ChatInfo.GetMessageInfo) then
 		return
 	end
 	local known, tab = pcall( C_ChatInfo.GetShownTab )
-	for _, arguments in ipairs( { {}, known and tab ~= nil and { tab } or nil } ) do
-		local ok, count = pcall( C_ChatInfo.GetNumMessages, unpack( arguments ) )
-		count = ok and Integer( count ) or 0
-		for i = count, math.max( 1, count - CHAT_LINES + 1 ), -1 do
-			local call = { unpack( arguments ) }
-			call[#call + 1] = i
-			local answer = { pcall( C_ChatInfo.GetMessageInfo, unpack( call ) ) }
-			if answer[1] and answer[2] ~= nil then
-				onLine( answer )
-			end
+	local ok, count = pcall( C_ChatInfo.GetNumMessages, tab )
+	count = known and ok and Integer( count ) or 0
+
+	local function Line( i )
+		local answered, info = pcall( C_ChatInfo.GetMessageInfo, tab, i )
+		return answered and type( info ) == "table" and Integer( info.lineID ) and info or nil
+	end
+	local first, last = Line( 1 ), Line( count )
+	local newestFirst = first and last and first.lineID > last.lineID
+	for i = 1, math.min( count, CHAT_LINES ) do
+		local info = Line( newestFirst and i or count + 1 - i )
+		if info then
+			onLine( info )
 		end
 	end
 end
 
--- An item linked in the chat: its tooltip tells neither the copy nor the line, but GetItemTooltip answers for a line's id.
--- The newest line with an item of this name, and whether other lines have a different copy of it
+-- Where the pieces of a chat line that aren't text may be: { location, index = the line's id, link = the piece's linkIndex }.
+-- A piece that doesn't tell its linkIndex is tried by its place among all the pieces and among the links
+local function ChatPlaces( info )
+	local places, tried, links = {}, {}, 0
+	for i, span in ipairs( type( info.spans ) == "table" and info.spans or {} ) do
+		if type( span ) == "table" and span.kind ~= "TEXT" then
+			links = links + 1
+			local link = Integer( span.linkIndex )
+			for _, index in ipairs( link and { link } or { i, links, links - 1 } ) do
+				if not tried[index] then
+					tried[index] = true
+					places[#places + 1] = { location = "CHAT", index = Integer( info.lineID ), link = index }
+				end
+			end
+		end
+	end
+	return places
+end
+
+-- An item linked in the chat: its tooltip tells neither the copy nor the line. The newest link to an item of this name, and
+-- whether others are of a different copy of it
 local function FindChatPlace( name )
-	local found, text, several, tried = nil, nil, false, {}
-	EachChatLine( function( answer )
-		for _, id in ipairs( LineIDs( answer ) ) do
-			if not tried[id] then
-				tried[id] = true
-				local place = { location = "CHAT", index = id }
-				local lines, whole = AskCopy( "GetItemTooltip", place )
-				local title = lines and TooltipTexts( place )[1]
-				if title and NameKey( title ):sub( 1, #name ) == NameKey( name ) then
-					several = several or text ~= nil and text ~= whole
-					if not found or id > found.index then
-						found, text = place, whole
-					end
+	local found, text, several = nil, nil, false
+	EachChatLine( function( info )
+		for _, place in ipairs( ChatPlaces( info ) ) do
+			local lines, whole = AskCopy( "GetItemTooltip", place )
+			local title = lines and TooltipTexts( place )[1]
+			if title and NameKey( title ):sub( 1, #name ) == NameKey( name ) then
+				several = several or text ~= nil and text ~= whole
+				if not found or place.index > found.index then
+					found, text = place, whole
 				end
 			end
 		end
@@ -1053,41 +1055,28 @@ local function DescribeCopies( data )
 	return "no such id, first entry: " .. Describe( first, 6 )
 end
 
--- The chat lines that have the item, and only the types of the newest one: the rest is other people's talk
-local function DescribeChat( id )
-	if not (C_ChatInfo and C_ChatInfo.GetNumMessages and C_ChatInfo.GetMessageInfo) then
-		return "missing"
-	end
-	local function Types( value )
-		if type( value ) ~= "table" then
-			return type( value )
-		end
-		local types = {}
-		for key, member in pairs( value ) do
-			types[key] = type( member )
-		end
-		return types
-	end
+local function ItemName( id )
+	local ok, info = pcall( function() return C_Item.GetItemInfo( id ) end )
+	return ok and type( info ) == "table" and info.name or nil
+end
 
-	local result = {
-		tab = Answer( C_ChatInfo, "GetShownTab" ),
-		count = Answer( C_ChatInfo, "GetNumMessages" ),
-		lines = {},
-	}
-	local ok, count = pcall( C_ChatInfo.GetNumMessages )
-	local newest = { pcall( C_ChatInfo.GetMessageInfo, ok and Integer( count ) or 1 ) }
-	result.newest = {}
-	for i, value in pairs( newest ) do
-		result.newest[i] = newest[1] and Types( value ) or tostring( value )
-	end
-	EachChatLine( function( answer )
-		local text = Describe( answer, 4 )
-		if #result.lines < 3 and text:find( tostring( id ), 1, true ) then
-			local lines = {}
-			for _, line in ipairs( LineIDs( answer ) ) do
-				lines[line] = Answer( C_Item, "GetItemTooltip", "CHAT", line ):sub( -900 )
+-- The chat lines with a link that isn't this AddOn's own text, when they name the item
+local function DescribeChat( name )
+	local result = { tab = Answer( C_ChatInfo, "GetShownTab" ), linked = 0, lines = {} }
+	EachChatLine( function( info )
+		local places = ChatPlaces( info )
+		if #places == 0 then
+			return
+		end
+		result.linked = result.linked + 1
+		local text = Describe( info, 5 )
+		if #result.lines < 3 and text:lower():find( name:lower(), 1, true ) then
+			local tooltips = {}
+			for i, place in ipairs( places ) do
+				tooltips[i] = place.link .. ": " .. Answer( C_Item, "GetItemTooltip", "CHAT", place.index, place.link ):sub( -700 )
+					.. " STATS " .. Answer( C_Item, "GetItemStats", "CHAT", place.index, place.link ):sub( 1, 700 )
 			end
-			result.lines[#result.lines + 1] = { info = text:sub( 1, 900 ), tooltips = lines }
+			result.lines[#result.lines + 1] = { info = text:sub( 1, 1500 ), tooltips = tooltips }
 		end
 	end )
 	return Describe( result, 5 )
@@ -1098,7 +1087,7 @@ local function RecordDebug()
 	local id = data and (data.itemID or data.id)
 	db.debug = {
 		problem = hotkeyProblem,
-		chat = data and data.location == "CHAT" and DescribeChat( id ) or nil,
+		chat = data and data.location == "CHAT" and DescribeChat( ItemName( id ) or "?" ) or nil,
 		item = data and Describe( data, 5 ) or "no item tooltip seen",
 		info = Answer( C_Item, "GetItemInfo", id ),
 		tooltip = data and Answer( C_Item, "GetItemTooltip", data.location, data.index or data.slot ),
