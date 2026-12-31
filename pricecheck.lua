@@ -19,6 +19,8 @@ local GEM_SHAPES = { "triangular", "square", "pentagonal" }    -- by level, 1 to
 local GEM_BONUS = { "+3", "+9", "+15" }
 local ROWS_TOP, ROW_HEIGHT = 100, 22    -- the rows of choices, in the window
 local BODY_HEIGHT = 148           -- the window's height under them
+local WINDOW_WIDTH, WINDOW_HEIGHT = 300, 336    -- with every row shown, as in the layout
+local CURSOR_GAP = 165            -- from the mouse to the window: half of an item's tooltip, which opens centered on it
 local ADJUST_DELAY = 0.4          -- seconds without a click before the new choice is looked up
 
 local db, window, rowsList, rowTemplate, mixList, mixTemplate
@@ -968,6 +970,22 @@ local function RecordDebug()
 	}
 end
 
+-- Beside the item's tooltip: at its right, or at its left where the screen ends. A place chosen by dragging stays saved
+local function MoveToCursor()
+	local x, y = GetCursorPosition()
+	local screenWidth, screenHeight = C_UI.GetScreenSize()
+	if not (x and y and screenWidth and screenHeight) then
+		return
+	end
+	local left = x + CURSOR_GAP
+	if left + WINDOW_WIDTH > screenWidth then
+		left = x - CURSOR_GAP - WINDOW_WIDTH
+	end
+	left = math.max( 0, math.min( left, screenWidth - WINDOW_WIDTH ) )
+	local top = math.max( 0, math.min( y - WINDOW_HEIGHT, screenHeight - WINDOW_HEIGHT ) )
+	window:SetPosition( math.floor( left ), math.floor( top ) )
+end
+
 local function LookupHovered()
 	local tooltip = hovered and hovered.tooltip
 	if type( tooltip ) == "table" and tooltip.IsShown and not tooltip:IsShown() then
@@ -981,6 +999,9 @@ local function LookupHovered()
 	RecordDebug()
 	local item = ItemFromTooltip( hovered.data )
 	if item then
+		if window then
+			MoveToCursor()
+		end
 		ns.Lookup( item )
 	else
 		print( "Price Check: the game didn't say which item this is. Type /pc debug" )

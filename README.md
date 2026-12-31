@@ -85,7 +85,7 @@ Os textos do addon estão em **inglês**.
 | **Min**, **Max**, **sold** | o menor preço, o maior e quantas vendas houve |
 | Lista | as 5 vendas mais recentes, com data e preço |
 
-A moeda, o período e a posição da janela ficam salvos.
+A moeda e o período ficam salvos, e também a posição para onde você arrastar a janela. O **Ctrl + D** abre a janela ao lado do item, sem mudar a posição salva.
 
 ---
 
