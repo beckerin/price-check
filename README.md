@@ -219,4 +219,4 @@ The code is free, under the [MIT license](LICENSE): you may use, edit, republish
 The license **does not cover the game's artwork** shown in the screenshots in `docs/`, which belongs to its respective owners. This is a community addon, not an official Wartale product.
 
 - Author: Diego Paiva.
-- Special thanks to **ZecaDaFoice** ([taoalu](https://github.com/taoalu) on GitHub), author of [Boss Timers](https://github.com/taoalu/bosstimers), which parts of this code come from (MIT, by taoalu and contributors).
+- Special thanks to [ZecaDaFoice](https://wartale.com/profile/40799-zecadafoice/) ([taoalu](https://github.com/taoalu) on GitHub), author of [Boss Timers](https://github.com/taoalu/bosstimers), which parts of this code come from (MIT, by taoalu and contributors).
