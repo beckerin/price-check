@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE uiml>
-<!-- Price Check: one item's sales. Root classes (Lua): message (a text in place of the figures), period_week | period_month | period_lifetime -->
+<!-- Price Check: one item's sales. Root classes (Lua): message (a text in place of the figures), period_week | period_month | period_lifetime,
+     currency_gold | currency_coins -->
 <uiml serialize-style-attributes="false">
-	<DefinedWindow id="pricecheck" class="message" x="300" y="200" width="260" height="222" hit="true" blockclick="true" blockscroll="true">
+	<DefinedWindow id="pricecheck" class="message" x="300" y="200" width="260" height="246" hit="true" blockclick="true" blockscroll="true">
 		<Elements>
 			<Container id="frame" positioning="Relative">
 				<Elements>
@@ -11,6 +12,12 @@
 						<Elements><Text class="button_text" positioning="Relative">x</Text></Elements>
 					</Button>
 					<Text id="item" positioning="Relative" />
+					<Button id="gold" class="button currency" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">Gold</Text></Elements>
+					</Button>
+					<Button id="coins" class="button currency" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">Coins</Text></Elements>
+					</Button>
 					<Button id="week" class="button period" positioning="Relative">
 						<Elements><Text class="button_text" positioning="Relative">7 days</Text></Elements>
 					</Button>

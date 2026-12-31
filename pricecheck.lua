@@ -11,8 +11,10 @@ local SUGGESTIONS = 8             -- names suggested when none is exact
 local MAX_AGE = 24
 
 local PERIODS = { "week", "month", "lifetime" }
-local DEFAULTS = { league = 0, period = "month" }
+local CURRENCIES = { "GOLD", "COINS" }
+local DEFAULTS = { league = 0, period = "month", currency = "GOLD" }
 local CURRENCY_NAMES = { GOLD = "gold", COINS = "coins" }
+local SOCKET_NAMES = { "Ruby", "Aquamarine", "Emerald", "Topaz", "Amethyst", "Prismatic" }    -- by the API's socket type
 
 local db, window, rowsList, rowTemplate
 local elements, shownText, rows = {}, {}, {}
@@ -75,6 +77,12 @@ local function SetText( id, text )
 	end
 end
 
+local function ShowCurrency()
+	for _, currency in ipairs( CURRENCIES ) do
+		window:SetClass( "currency_" .. currency:lower(), db.currency == currency )
+	end
+end
+
 local function ShowPeriod()
 	for _, period in ipairs( PERIODS ) do
 		window:SetClass( "period_" .. period, db.period == period )
@@ -94,6 +102,12 @@ local function ShowItem( item )
 	end
 	if (item.mix or 0) > 0 then
 		text = text .. " (" .. (item.mixName or ("mix " .. item.mix)) .. ")"
+	end
+	local sockets = item.sockets or {}
+	for _, socket in ipairs( { { sockets.type, sockets.gem }, { sockets.extendedType, sockets.extendedGem } } ) do
+		if (socket[1] or 0) > 0 then
+			text = text .. " [" .. (SOCKET_NAMES[socket[1]] or "socket") .. ((socket[2] or 0) > 0 and " + gem" or "") .. "]"
+		end
 	end
 	SetText( "item", text )
 end
@@ -212,20 +226,15 @@ local function FetchChart( item, currency, onResult )
 	end )
 end
 
--- Gold and coins can't be mixed: coins only when nothing sold for gold
+-- Gold and coins can't be mixed: each has its tab
 local function FetchPrices( item )
-	FetchChart( item, "GOLD", function( gold )
-		if gold.count > 0 then
-			ShowResult( gold )
-			return
+	local currency = db.currency
+	FetchChart( item, currency, function( result )
+		if result.count > 0 then
+			ShowResult( result )
+		else
+			ShowMessage( "No sales for " .. CURRENCY_NAMES[currency] .. " in this period" )
 		end
-		FetchChart( item, "COINS", function( coins )
-			if coins.count > 0 then
-				ShowResult( coins )
-			else
-				ShowMessage( "No sales in this period" )
-			end
-		end )
 	end )
 end
 
@@ -309,7 +318,56 @@ end
 local hovered                     -- the item tooltip last built: { tooltip, data }
 local hotkeyProblem               -- why the hotkey can't work, if it can't
 
--- The fields' names are guesses from World of Warcraft's API: /pc debug saves the ones the game really gives
+-- The first of these fields, in the item's data or one table further down. Names in lower case
+local function Field( data, names )
+	for _, name in ipairs( names ) do
+		for key, value in pairs( data ) do
+			if type( key ) == "string" and key:lower() == name and value ~= nil then
+				return value
+			end
+		end
+	end
+	for _, member in pairs( data ) do
+		if type( member ) == "table" then
+			for _, name in ipairs( names ) do
+				for key, value in pairs( member ) do
+					if type( key ) == "string" and key:lower() == name then
+						return value
+					end
+				end
+			end
+		end
+	end
+end
+
+local function SocketType( value )
+	for i, name in ipairs( SOCKET_NAMES ) do
+		if type( value ) == "string" and value:lower() == name:lower() then
+			return i
+		end
+	end
+	return Integer( value )
+end
+
+-- Either the Market's fields, or a list of { type, gemId } with the main socket first, as in the API's profiles
+local function SocketsFromTooltip( data )
+	local list = Field( data, { "sockets" } )
+	if type( list ) == "table" and type( list[1] ) == "table" then
+		local main, extended = list[1], type( list[2] ) == "table" and list[2] or {}
+		return {
+			type = SocketType( main.type ), gem = Integer( main.gemId ),
+			extendedType = SocketType( extended.type ), extendedGem = Integer( extended.gemId ),
+		}
+	end
+	return {
+		type = SocketType( Field( data, { "itemsockettype", "sockettype" } ) ),
+		gem = Integer( Field( data, { "itemsocketitemid", "socketitemid" } ) ),
+		extendedType = SocketType( Field( data, { "itemextendedsockettype", "extendedsockettype" } ) ),
+		extendedGem = Integer( Field( data, { "itemextendedsocketitemid", "extendedsocketitemid" } ) ),
+	}
+end
+
+-- The fields' names are guesses from the web API and World of Warcraft's: /pc debug copies the ones the game really gives
 local function ItemFromTooltip( data )
 	local id = Integer( data.itemID or data.id )
 	local name = type( data.name ) == "string" and data.name or nil
@@ -321,7 +379,7 @@ local function ItemFromTooltip( data )
 		end
 	end
 
-	local age = Integer( data.itemAge or data.age )
+	local age = Integer( Field( data, { "itemage", "age", "aging", "agelevel" } ) )
 	if name then
 		local base, aging = name:match( "^(.-)%s*%+(%d+)$" )
 		if base and base ~= "" then
@@ -331,8 +389,16 @@ local function ItemFromTooltip( data )
 	if not id and not name then
 		return nil
 	end
-	-- By name when there is one, as /pc does: the tooltip's id found no sales for an item that /pc finds
-	return { id = not name and id or nil, name = name, age = age, mix = Integer( data.itemMix or data.mix ) }
+	local mixName = Field( data, { "mixname" } )
+	return {
+		-- By name when there is one, as /pc does: the tooltip's id found no sales for an item that /pc finds
+		id = not name and id or nil,
+		name = name,
+		age = age,
+		mix = Integer( Field( data, { "itemmix", "mix", "mixid" } ) ),
+		mixName = type( mixName ) == "string" and mixName ~= "" and mixName or nil,
+		sockets = SocketsFromTooltip( data ),
+	}
 end
 
 -- As text, for SavedVariables
@@ -350,11 +416,25 @@ local function Describe( value, depth )
 	return "{ " .. table.concat( parts, ", " ) .. " }"
 end
 
+-- What a function of the game answers, or its error
+local function Answer( namespace, name, ... )
+	if not (namespace and namespace[name]) then
+		return "missing"
+	end
+	local answer = { pcall( namespace[name], ... ) }
+	return Describe( answer, 5 ):sub( 1, 4000 )
+end
+
 local function RecordDebug()
+	local data = hovered and hovered.data
+	local id = data and (data.itemID or data.id)
 	db.debug = {
 		problem = hotkeyProblem,
-		types = Describe( Enum and Enum.TooltipDataType, 1 ),
-		item = hovered and Describe( hovered.data, 4 ) or "no item tooltip seen",
+		item = data and Describe( data, 5 ) or "no item tooltip seen",
+		info = Answer( C_Item, "GetItemInfo", id ),
+		link = Answer( C_Item, "GetItemLink", id ),
+		tooltip = Answer( C_Item, "GetItemTooltip", id ),
+		inventory = Answer( C_Inventory, "GetItems" ),
 	}
 end
 
@@ -400,12 +480,13 @@ local function SetupHotkey()
 	keys:EnableKeyboard( true )
 end
 
-local function PrintDebug()
+local function CopyDebug()
 	if hovered or not db.debug then
 		RecordDebug()
 	end
+	local copied = C_Clipboard and C_Clipboard.SetText and pcall( C_Clipboard.SetText, Describe( db.debug, 1 ) )
 	print( "Price Check: item: " .. db.debug.item:sub( 1, 300 ) )
-	print( "Price Check: " .. (hotkeyProblem and ("hotkey off: " .. hotkeyProblem .. ". ") or "") .. "Type /reload to save the details" )
+	print( "Price Check: " .. (copied and "the details were sent to the clipboard. " or "") .. "/reload saves them too" )
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -435,6 +516,15 @@ local function CreateWindow()
 			end
 		end )
 	end
+	for _, currency in ipairs( CURRENCIES ) do
+		loaded:GetElement( currency:lower() ):SetScript( "OnClick", function()
+			db.currency = currency
+			ShowCurrency()
+			if current then
+				ns.Lookup( current )
+			end
+		end )
+	end
 	loaded:GetElement( "close" ):SetScript( "OnClick", function()
 		window:Hide()
 	end )
@@ -448,6 +538,7 @@ local function CreateWindow()
 	end
 
 	window = loaded
+	ShowCurrency()
 	ShowPeriod()
 	SetText( "status", "Type /pc and an item's name" )
 end
@@ -467,7 +558,7 @@ SlashCmdList.PRICECHECK = function( message )
 	elseif command == "hide" then
 		window:Hide()
 	elseif command == "debug" then
-		PrintDebug()
+		CopyDebug()
 	else
 		local name, age = text:match( "^(.-)%s*%+(%d+)$" )
 		name, age = name or text, tonumber( age or 0 )

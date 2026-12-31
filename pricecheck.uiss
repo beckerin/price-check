@@ -64,8 +64,17 @@
 	vertical-align: Middle;
 }
 
-.period {
+.currency {
 	top: 52px;
+	width: 119px;
+	height: 20px;
+}
+
+#gold  { left: 8px; }
+#coins { left: 131px; }
+
+.period {
+	top: 76px;
 	width: 78px;
 	height: 18px;
 }
@@ -74,20 +83,22 @@
 #month    { left: 90px; }
 #lifetime { left: 172px; }
 
-#pricecheck.period_week #week, #pricecheck.period_month #month, #pricecheck.period_lifetime #lifetime {
+#pricecheck.period_week #week, #pricecheck.period_month #month, #pricecheck.period_lifetime #lifetime,
+#pricecheck.currency_gold #gold, #pricecheck.currency_coins #coins {
 	background: color(#7a5a1c);
 }
 
 #pricecheck.period_week #week > .button_text, #pricecheck.period_month #month > .button_text,
-#pricecheck.period_lifetime #lifetime > .button_text {
+#pricecheck.period_lifetime #lifetime > .button_text,
+#pricecheck.currency_gold #gold > .button_text, #pricecheck.currency_coins #coins > .button_text {
 	color: #ffffff;
 }
 
 #body, #status {
 	left: 5px;
-	top: 76px;
+	top: 100px;
 	width: -10px;
-	height: -81px;
+	height: -105px;
 }
 
 #body {
