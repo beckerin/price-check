@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE uiml>
+<!-- Price Check: one item's sales. Root classes (Lua): message (a text in place of the figures), period_week | period_month | period_lifetime -->
+<uiml serialize-style-attributes="false">
+	<DefinedWindow id="pricecheck" class="message" x="300" y="200" width="260" height="222" hit="true" blockclick="true" blockscroll="true">
+		<Elements>
+			<Container id="frame" positioning="Relative">
+				<Elements>
+					<Text id="title" positioning="Relative">Price Check</Text>
+					<Button id="close" class="button" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">x</Text></Elements>
+					</Button>
+					<Text id="item" positioning="Relative" />
+					<Button id="week" class="button period" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">7 days</Text></Elements>
+					</Button>
+					<Button id="month" class="button period" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">30 days</Text></Elements>
+					</Button>
+					<Button id="lifetime" class="button period" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">All</Text></Elements>
+					</Button>
+					<Container id="body" positioning="Relative">
+						<Elements>
+							<Text id="median" positioning="Relative" />
+							<Text id="stats" positioning="Relative" />
+							<Container id="rows" positioning="Relative" />
+						</Elements>
+					</Container>
+					<Text id="status" positioning="Relative" multiline="true" wordwrap="true" />
+					<Container id="templates" positioning="Relative">
+						<Elements>
+							<Container id="row_template" class="row" positioning="Relative">
+								<Elements>
+									<Text id="date" positioning="Relative" />
+									<Text id="price" positioning="Relative" />
+								</Elements>
+							</Container>
+						</Elements>
+					</Container>
+				</Elements>
+			</Container>
+		</Elements>
+	</DefinedWindow>
+</uiml>

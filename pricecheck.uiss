@@ -1,0 +1,171 @@
+#frame {
+	overflow: hidden;
+	left: 0px;
+	top: 0px;
+	width: 100%;
+	height: 100%;
+	border: 1px solid #140b04;
+	border-radius: 4px;
+	background: linear-gradient(180deg, #654527f2, #4a311af2 35%, #36230ff2);
+	box-shadow: 0 4px 14px #000000aa;
+}
+
+#title {
+	left: 8px;
+	top: 0px;
+	width: -40px;
+	height: 28px;
+	font-set: Arial 11;
+	text-bold: bold;
+	color: #ffd98a;
+	shadow: on 1 #000000;
+	vertical-align: Middle;
+}
+
+.button {
+	background: color(#0d0703);
+	click-sound: "game/sounds/ui/click9.wav" 0.25;
+}
+
+.button_text {
+	left: 0px;
+	top: 0px;
+	width: 100%;
+	height: 100%;
+	font-set: Arial 9;
+	color: #b3952a;
+	horizontal-align: Center;
+	vertical-align: Middle;
+}
+
+.button:hover > .button_text { color: #ffd98a; }
+
+#close {
+	x-align: Right;
+	left: -5px;
+	top: 5px;
+	width: 18px;
+	height: 18px;
+}
+
+/* One line, cut to its box: a Text runs past it otherwise */
+#item {
+	white-space: normal;
+	word-break: break-all;
+	line-clamp: 1;
+	left: 8px;
+	top: 30px;
+	width: -16px;
+	height: 18px;
+	font-set: Arial 11;
+	text-bold: bold;
+	color: #efe6d2;
+	shadow: on 1 #000000;
+	vertical-align: Middle;
+}
+
+.period {
+	top: 52px;
+	width: 78px;
+	height: 18px;
+}
+
+#week     { left: 8px; }
+#month    { left: 90px; }
+#lifetime { left: 172px; }
+
+#pricecheck.period_week #week, #pricecheck.period_month #month, #pricecheck.period_lifetime #lifetime {
+	background: color(#7a5a1c);
+}
+
+#pricecheck.period_week #week > .button_text, #pricecheck.period_month #month > .button_text,
+#pricecheck.period_lifetime #lifetime > .button_text {
+	color: #ffffff;
+}
+
+#body, #status {
+	left: 5px;
+	top: 76px;
+	width: -10px;
+	height: -81px;
+}
+
+#body {
+	border: 1px solid #8a6a3a;
+	background: color(#0a0704d8);
+}
+
+#pricecheck.message #body { outside-display: None; }
+
+#status {
+	outside-display: None;
+	font-set: Arial 10;
+	color: #d8ccb0;
+	shadow: on 1 #000000;
+	horizontal-align: Center;
+	vertical-align: Middle;
+}
+
+#pricecheck.message #status { outside-display: Initial; }
+
+#median {
+	left: 6px;
+	top: 3px;
+	width: -12px;
+	height: 20px;
+	font-set: Arial 12;
+	text-bold: bold;
+	color: #ffc861;
+	shadow: on 1 #000000;
+	vertical-align: Middle;
+}
+
+#stats {
+	left: 6px;
+	top: 23px;
+	width: -12px;
+	height: 16px;
+	font-set: Arial 9;
+	color: #b9ad94;
+	vertical-align: Middle;
+}
+
+#rows {
+	left: 0px;
+	top: 44px;
+	width: 100%;
+	height: -46px;
+	inside-display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.row {
+	width: 100%;
+	height: 17px;
+	flex-shrink: 0;
+	background: color(#ffffff0a);
+}
+
+#date, #price {
+	top: 0px;
+	height: 100%;
+	font-set: Arial 9;
+	vertical-align: Middle;
+}
+
+#date {
+	left: 6px;
+	width: 110px;
+	color: #b9ad94;
+}
+
+#price {
+	x-align: Right;
+	left: -6px;
+	width: 120px;
+	color: #efe6d2;
+	horizontal-align: Right;
+}
+
+#templates { outside-display: None; }

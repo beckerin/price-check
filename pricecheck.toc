@@ -1,0 +1,8 @@
+## Interface: 1
+## Title: Price Check
+## Notes: The sale price history of an item on the Market.
+## Author: Diego Paiva
+## Version: 0.1.0
+## SavedVariables: PriceCheckDB
+
+pricecheck.lua
