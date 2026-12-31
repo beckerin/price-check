@@ -66,22 +66,22 @@
 
 .currency {
 	top: 52px;
-	width: 119px;
+	width: 139px;
 	height: 20px;
 }
 
 #gold  { left: 8px; }
-#coins { left: 131px; }
+#coins { left: 153px; }
 
 .period {
 	top: 76px;
-	width: 78px;
+	width: 92px;
 	height: 18px;
 }
 
 #week     { left: 8px; }
-#month    { left: 90px; }
-#lifetime { left: 172px; }
+#month    { left: 104px; }
+#lifetime { left: 200px; }
 
 #pricecheck.period_week #week, #pricecheck.period_month #month, #pricecheck.period_lifetime #lifetime,
 #pricecheck.currency_gold #gold, #pricecheck.currency_coins #coins {
@@ -119,20 +119,50 @@
 
 #age_down5 { left: 56px; width: 28px; }
 #age_down  { left: 86px; width: 28px; }
-#age_value { left: 116px; width: 76px; }
-#age_up    { left: 194px; width: 28px; }
-#age_up5   { left: 224px; width: 28px; }
+#age_value { left: 116px; width: 116px; }
+#age_up    { left: 234px; width: 28px; }
+#age_up5   { left: 264px; width: 28px; }
 
-#mix_prev  { left: 56px; width: 22px; }
-#mix_value { left: 80px; width: 148px; }
-#mix_next  { left: 230px; width: 22px; }
+#mix_open { left: 56px; width: 236px; }
 
-.socket_type { left: 56px; width: 78px; }
-.gem  { width: 28px; }
-.gem0 { left: 137px; }
-.gem1 { left: 166px; }
-.gem2 { left: 195px; }
-.gem3 { left: 224px; }
+#mix_value {
+	left: 6px;
+	width: -28px;
+	horizontal-align: Left;
+	white-space: normal;
+	word-break: break-all;
+	line-clamp: 1;
+}
+
+#mix_arrow {
+	x-align: Right;
+	width: 20px;
+}
+
+/* The sockets' colors, by the API's socket type */
+.color {
+	width: 16px;
+	border: 1px solid #140b04;
+	border-radius: 3px;
+	click-sound: "game/sounds/ui/click9.wav" 0.25;
+}
+
+.color:hover { filter: brightness(1.3); }
+.color.active { border: 2px solid #ffffff; }
+
+.color0 { left: 56px;  background: color(#0d0703); }
+.color1 { left: 74px;  background: color(#d42a2a); }
+.color2 { left: 92px;  background: color(#3cc8e8); }
+.color3 { left: 110px; background: color(#2fae4a); }
+.color4 { left: 128px; background: color(#f0a020); }
+.color5 { left: 146px; background: color(#9a48d8); }
+.color6 { left: 164px; background: linear-gradient(90deg, #ff5a5a, #ffe066 35%, #5ae08a 65%, #6a8cff); }
+
+.gem  { width: 25px; }
+.gem0 { left: 186px; }
+.gem1 { left: 213px; }
+.gem2 { left: 240px; }
+.gem3 { left: 267px; }
 .gem.active { background: color(#7a5a1c); }
 .gem.active > .button_text { color: #ffffff; }
 
@@ -222,3 +252,48 @@
 }
 
 #templates { outside-display: None; }
+
+/* The list of mixes, open: it takes the place of the sockets and the figures */
+#mix_list {
+	outside-display: None;
+	overflow: hidden auto;
+	scrollbar-width: thin;
+	scrollbar-color: #c9a35acc #00000070;
+	left: 56px;
+	top: 143px;
+	width: 236px;
+	height: -148px;
+	inside-display: flex;
+	flex-direction: column;
+	border: 1px solid #8a6a3a;
+	background: color(#0a0704);
+}
+
+.mix_row {
+	width: 100%;
+	height: 18px;
+	flex-shrink: 0;
+	background: color(#ffffff0a);
+	click-sound: "game/sounds/ui/click9.wav" 0.25;
+}
+
+.mix_row:hover { background: color(#ffffff22); }
+.mix_row.active { background: color(#7a5a1c); }
+
+#mix_name {
+	left: 6px;
+	top: 0px;
+	width: -18px;
+	height: 100%;
+	font-set: Arial 9;
+	color: #efe6d2;
+	vertical-align: Middle;
+	white-space: normal;
+	word-break: break-all;
+	line-clamp: 1;
+}
+
+#pricecheck.mixing #mix_list { outside-display: Initial; }
+#pricecheck.mixing #body, #pricecheck.mixing #status, #pricecheck.mixing .row_socket, #pricecheck.mixing .row_extended {
+	outside-display: None;
+}

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE uiml>
 <!-- Price Check: one item's sales. Root classes (Lua): message (a text in place of the figures), period_week | period_month | period_lifetime,
-     currency_gold | currency_coins -->
+     currency_gold | currency_coins, mixing (the list of mixes in place of what is under it) -->
 <uiml serialize-style-attributes="false">
-	<DefinedWindow id="pricecheck" class="message" x="300" y="200" width="260" height="336" hit="true" blockclick="true" blockscroll="true">
+	<DefinedWindow id="pricecheck" class="message" x="300" y="200" width="300" height="336" hit="true" blockclick="true" blockscroll="true">
 		<Elements>
 			<Container id="frame" positioning="Relative">
 				<Elements>
@@ -42,17 +42,22 @@
 						<Elements><Text class="button_text" positioning="Relative">+5</Text></Elements>
 					</Button>
 					<Text class="label row_mix" positioning="Relative">Mix</Text>
-					<Button id="mix_prev" class="button row_mix" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">&lt;</Text></Elements>
-					</Button>
-					<Text id="mix_value" class="value row_mix" positioning="Relative" />
-					<Button id="mix_next" class="button row_mix" positioning="Relative">
-						<Elements><Text class="button_text" positioning="Relative">&gt;</Text></Elements>
+					<Button id="mix_open" class="button row_mix" positioning="Relative">
+						<Elements>
+							<Text id="mix_value" class="button_text" positioning="Relative">None</Text>
+							<Text id="mix_arrow" class="button_text" positioning="Relative">v</Text>
+						</Elements>
 					</Button>
 					<Text class="label row_socket" positioning="Relative">Socket</Text>
-					<Button id="socket_type" class="button row_socket socket_type" positioning="Relative">
-						<Elements><Text id="socket_value" class="button_text" positioning="Relative">None</Text></Elements>
+					<Button id="socket_type0" class="color color0 row_socket" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">x</Text></Elements>
 					</Button>
+					<Button id="socket_type1" class="color color1 row_socket" positioning="Relative" />
+					<Button id="socket_type2" class="color color2 row_socket" positioning="Relative" />
+					<Button id="socket_type3" class="color color3 row_socket" positioning="Relative" />
+					<Button id="socket_type4" class="color color4 row_socket" positioning="Relative" />
+					<Button id="socket_type5" class="color color5 row_socket" positioning="Relative" />
+					<Button id="socket_type6" class="color color6 row_socket" positioning="Relative" />
 					<Button id="socket0" class="button row_socket gem gem0" positioning="Relative">
 						<Elements><Text class="button_text" positioning="Relative">-</Text></Elements>
 					</Button>
@@ -66,9 +71,15 @@
 						<Elements><Text class="button_text" positioning="Relative">+15</Text></Elements>
 					</Button>
 					<Text class="label row_extended" positioning="Relative">Ext.</Text>
-					<Button id="extended_type" class="button row_extended socket_type" positioning="Relative">
-						<Elements><Text id="extended_value" class="button_text" positioning="Relative">None</Text></Elements>
+					<Button id="extended_type0" class="color color0 row_extended" positioning="Relative">
+						<Elements><Text class="button_text" positioning="Relative">x</Text></Elements>
 					</Button>
+					<Button id="extended_type1" class="color color1 row_extended" positioning="Relative" />
+					<Button id="extended_type2" class="color color2 row_extended" positioning="Relative" />
+					<Button id="extended_type3" class="color color3 row_extended" positioning="Relative" />
+					<Button id="extended_type4" class="color color4 row_extended" positioning="Relative" />
+					<Button id="extended_type5" class="color color5 row_extended" positioning="Relative" />
+					<Button id="extended_type6" class="color color6 row_extended" positioning="Relative" />
 					<Button id="extended0" class="button row_extended gem gem0" positioning="Relative">
 						<Elements><Text class="button_text" positioning="Relative">-</Text></Elements>
 					</Button>
@@ -89,8 +100,12 @@
 						</Elements>
 					</Container>
 					<Text id="status" positioning="Relative" multiline="true" wordwrap="true" />
+					<Container id="mix_list" positioning="Relative" />
 					<Container id="templates" positioning="Relative">
 						<Elements>
+							<Button id="mix_template" class="mix_row" positioning="Relative">
+								<Elements><Text id="mix_name" positioning="Relative" /></Elements>
+							</Button>
 							<Container id="row_template" class="row" positioning="Relative">
 								<Elements>
 									<Text id="date" positioning="Relative" />

@@ -19,7 +19,8 @@ local GEM_SHAPES = { "triangular", "square", "pentagonal" }    -- by level, 1 to
 local GEM_BONUS = { "+3", "+9", "+15" }
 local ADJUST_DELAY = 0.4          -- seconds without a click before the new choice is looked up
 
-local db, window, rowsList, rowTemplate
+local db, window, rowsList, rowTemplate, mixList, mixTemplate
+local mixesOpen = false
 local elements, shownText, rows = {}, {}, {}
 
 local current                     -- the item on show: { id, name, age, mix, sockets }
@@ -98,14 +99,23 @@ local function ShowMessage( text )
 	window:Show()
 end
 
+local function CloseMixes()
+	if mixesOpen then
+		mixesOpen = false
+		window:SetClass( "mixing", false )
+	end
+end
+
 -- The rows to choose the aging, mix and sockets in
 local function ShowOptions( item )
 	SetText( "age_value", "+" .. (item.age or 0) )
-	SetText( "mix_value", item.mixName or (item.mix or 0) > 0 and ("Mix " .. item.mix) or "None" )
+	SetText( "mix_value", item.mixName or (item.mix or 0) > 0 and ("Mix " .. item.mix) or "None - click to choose" )
 	local sockets = item.sockets or {}
 	for _, row in ipairs( { { "socket", sockets.type, sockets.level }, { "extended", sockets.extendedType, sockets.extendedLevel } } ) do
 		local kind = row[2] or 0
-		SetText( row[1] .. "_value", SOCKET_NAMES[kind] or "None" )
+		for i = 0, #SOCKET_NAMES do
+			elements[row[1] .. "_type" .. i]:SetClass( "active", kind == i )
+		end
 		for level = 0, #GEM_BONUS do
 			elements[row[1] .. level]:SetClass( "active", kind > 0 and (row[3] or 0) == level )
 		end
@@ -120,12 +130,6 @@ local function ShowItem( item )
 	end
 	if (item.mix or 0) > 0 or item.mixName then
 		text = text .. " (" .. (item.mixName or ("mix " .. item.mix)) .. ")"
-	end
-	local sockets = item.sockets or {}
-	for _, socket in ipairs( { { sockets.type, sockets.gem, sockets.level }, { sockets.extendedType, sockets.extendedGem, sockets.extendedLevel } } ) do
-		if (socket[1] or 0) > 0 then
-			text = text .. " [" .. (SOCKET_NAMES[socket[1]] or "socket") .. (GEM_BONUS[socket[3]] and (" " .. GEM_BONUS[socket[3]]) or (socket[2] or 0) > 0 and " + gem" or "") .. "]"
-		end
 	end
 	SetText( "item", text )
 end
@@ -390,7 +394,7 @@ local function ResolveMix( item, onDone )
 		if mix > 0 then
 			onDone()
 		else
-			ShowMessage( "Unknown mix: " .. item.mixName .. ". Choose it with the arrows" )
+			ShowMessage( "Unknown mix: " .. item.mixName .. ". Choose it from the list" )
 		end
 	end )
 end
@@ -432,6 +436,7 @@ function ns.Lookup( item )
 
 	request = request + 1
 	current = item
+	CloseMixes()
 	ShowItem( item )
 	ShowMessage( "Loading..." )
 
@@ -457,6 +462,7 @@ end
 -- After a change to the item on show. Waits for more clicks before asking the server
 local function Adjusted()
 	request = request + 1
+	CloseMixes()
 	ShowItem( current )
 	ShowMessage( "Loading..." )
 
@@ -493,18 +499,32 @@ local function StepAge( step )
 	Adjusted()
 end
 
-local function StepMix( step )
+local mixRows = {}                -- the list's rows, reused: { element, name, mix }
+
+local function ToggleMixes()
 	if not current then
+		return
+	elseif mixesOpen then
+		CloseMixes()
 		return
 	end
 	WithMixes( current, function( list )
-		local at = 0
-		for i, mix in ipairs( list ) do
-			if mix.id == current.mix then
-				at = i
+		for i = 0, math.max( #list, #mixRows ) do
+			local row = mixRows[i]
+			if not row then
+				local element = mixTemplate:Clone()
+				mixList:AddElement( element )
+				row = { element = element, name = element:GetElement( "mix_name" ) }
+				element:SetScript( "OnClick", function() SetMix( row.mix ) end )
+				mixRows[i] = row
 			end
+			row.mix = list[i]
+			row.element:SetShown( i <= #list )
+			row.name:SetText( list[i] and list[i].name or "None" )
+			row.element:SetClass( "active", (list[i] and list[i].id or 0) == (current.mix or 0) )
 		end
-		SetMix( list[(at + step) % (#list + 1)] )
+		mixesOpen = true
+		window:SetClass( "mixing", true )
 	end )
 end
 
@@ -543,15 +563,14 @@ local function FindMix( text )
 end
 
 -- fields: the names of the type, gem and level in item.sockets
-local function StepSocket( fields )
+local function SetSocket( fields, kind )
 	if not current then
 		return
 	end
 	local sockets = current.sockets or {}
 	current.sockets = sockets
-	sockets[fields[1]] = ((sockets[fields[1]] or 0) + 1) % (#SOCKET_NAMES + 1)
-	sockets[fields[2]] = 0
-	if sockets[fields[1]] == 0 then
+	sockets[fields[1]], sockets[fields[2]] = kind, 0
+	if kind == 0 then
 		sockets[fields[3]] = 0
 	end
 	Adjusted()
@@ -560,7 +579,7 @@ end
 local function SetGem( fields, level )
 	local sockets = current and current.sockets
 	if not sockets or (sockets[fields[1]] or 0) == 0 then
-		print( "Price Check: choose the socket's type first" )
+		print( "Price Check: choose the socket's color first" )
 		return
 	end
 	sockets[fields[2]], sockets[fields[3]] = 0, level
@@ -832,7 +851,7 @@ end
 
 local function CreateWindow()
 	local loaded = C_UI.LoadWindow( "pricecheck.uiml", "pricecheck.uiss" )
-	for _, id in ipairs( { "item", "median", "stats", "status", "age_value", "mix_value", "socket_value", "extended_value" } ) do
+	for _, id in ipairs( { "item", "median", "stats", "status", "age_value", "mix_value" } ) do
 		elements[id] = loaded:GetElement( id )
 	end
 
@@ -865,10 +884,15 @@ local function CreateWindow()
 	for id, step in pairs( { age_down5 = -5, age_down = -1, age_up = 1, age_up5 = 5 } ) do
 		loaded:GetElement( id ):SetScript( "OnClick", function() StepAge( step ) end )
 	end
-	loaded:GetElement( "mix_prev" ):SetScript( "OnClick", function() StepMix( -1 ) end )
-	loaded:GetElement( "mix_next" ):SetScript( "OnClick", function() StepMix( 1 ) end )
+	mixList, mixTemplate = loaded:GetElement( "mix_list" ), loaded:GetElement( "mix_template" )
+	loaded:GetElement( "mix_open" ):SetScript( "OnClick", ToggleMixes )
 	for id, fields in pairs( { socket = { "type", "gem", "level" }, extended = { "extendedType", "extendedGem", "extendedLevel" } } ) do
-		loaded:GetElement( id .. "_type" ):SetScript( "OnClick", function() StepSocket( fields ) end )
+		for kind = 0, #SOCKET_NAMES do
+			local color = loaded:GetElement( id .. "_type" .. kind )
+			elements[id .. "_type" .. kind] = color
+			color:SetScript( "OnClick", function() SetSocket( fields, kind ) end )
+			color:SetTooltip( SOCKET_NAMES[kind] or "No socket", "small" )
+		end
 		for level = 0, #GEM_BONUS do
 			elements[id .. level] = loaded:GetElement( id .. level )
 			elements[id .. level]:SetScript( "OnClick", function() SetGem( fields, level ) end )
