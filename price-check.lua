@@ -939,9 +939,9 @@ local function ShopCopies( id )
 	return copies
 end
 
--- What sets a copy apart for the Market, as one text
-local function CopyKey( copy )
-	local sockets = SocketsFromTooltip( copy )
+-- What sets a copy apart for the Market, as one text. The shop's list leaves the sockets out: GetItemStats has them
+local function CopyKey( copy, location )
+	local sockets = SocketsFromTooltip( AskCopy( "GetItemStats", { location = location }, copy ) or copy )
 	local parts = { Field( copy, { "agelevel" } ) or 0, Field( copy, { "craft" } ) or "", Field( copy, { "mixname" } ) or "" }
 	for _, field in ipairs( { "type", "gem", "extendedType", "extendedGem" } ) do
 		parts[#parts + 1] = sockets[field] or 0
@@ -954,10 +954,10 @@ end
 
 -- An item in a player's shop: its tooltip doesn't tell which copy it is, and GetItemTooltip doesn't answer for shops.
 -- nil too when the shop has copies that differ, as any of them would be a guess
-local function FindShopCopy( id )
+local function FindShopCopy( id, location )
 	local copies = ShopCopies( id )
 	for _, copy in ipairs( copies ) do
-		if CopyKey( copy ) ~= CopyKey( copies[1] ) then
+		if CopyKey( copy, location ) ~= CopyKey( copies[1], location ) then
 			print( "Price Check: this shop has different copies of this item, and the game doesn't say which one this is" )
 			return nil
 		end
@@ -1007,8 +1007,8 @@ local function ItemFromTooltip( data )
 			end
 		end
 	elseif tostring( data.location ):find( "SHOP", 1, true ) then
-		copy = FindShopCopy( id )
-		if copy and Field( copy, { "sockets", "itemsockettype", "sockettype" } ) == nil then
+		copy = FindShopCopy( id, data.location )
+		if copy and Field( copy, { "sockets", "itemsockettype", "sockettype" } ) == nil and not AskCopy( "GetItemStats", data, copy ) then
 			unread = "sockets"
 		end
 		if copy and Field( copy, { "itemage", "age", "aging", "agelevel" } ) == nil and Field( copy, { "craft" } ) == nil then
@@ -1196,10 +1196,14 @@ local function DescribePlaces()
 end
 
 -- The item's copies in the shop, or its first entries when none has the id
-local function DescribeShop( id )
+local function DescribeShop( id, location )
 	local copies = ShopCopies( id )
 	if #copies > 0 then
-		return Describe( copies, 6 ):sub( 1, 6000 )
+		local stats = {}
+		for i, copy in ipairs( copies ) do
+			stats[i] = Answer( C_Item, "GetItemStats", location, copy.index )
+		end
+		return Describe( { copies = copies, stats = stats }, 6 ):sub( 1, 6000 )
 	end
 	return "no such id: " .. Answer( C_PersonalShop, "GetPlayerShop" ):sub( 1, 3000 )
 end
@@ -1210,7 +1214,7 @@ local function RecordDebug()
 	db.debug = {
 		problem = hotkeyProblem,
 		places = DescribePlaces(),
-		shop = data and tostring( data.location ):find( "SHOP", 1, true ) and DescribeShop( id ) or nil,
+		shop = data and tostring( data.location ):find( "SHOP", 1, true ) and DescribeShop( id, data.location ) or nil,
 		chat = data and data.location == "CHAT" and DescribeChat( ItemName( id ) or "?" ) or nil,
 		item = data and Describe( data, 5 ) or "no item tooltip seen",
 		info = Answer( C_Item, "GetItemInfo", id ),
