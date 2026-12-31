@@ -303,6 +303,104 @@ function ns.Lookup( item )
 end
 
 ---------------------------------------------------------------------------------------------------------------------
+-- Hotkey: Ctrl + D looks up the item whose tooltip is on show
+---------------------------------------------------------------------------------------------------------------------
+
+local hovered                     -- the item tooltip last built: { tooltip, data }
+local hotkeyProblem               -- why the hotkey can't work, if it can't
+
+-- The fields' names are guesses from World of Warcraft's API: /pc debug saves the ones the game really gives
+local function ItemFromTooltip( data )
+	local id = Integer( data.itemID or data.id )
+	local name = type( data.name ) == "string" and data.name or nil
+	if not name and id and C_Item and C_Item.GetItemInfo then
+		local ok, info = pcall( C_Item.GetItemInfo, id )
+		if ok then
+			info = type( info ) == "table" and (info.name or info.itemName) or info
+			name = type( info ) == "string" and info or nil
+		end
+	end
+
+	local age = Integer( data.itemAge or data.age )
+	if name then
+		local base, aging = name:match( "^(.-)%s*%+(%d+)$" )
+		if base and base ~= "" then
+			name, age = base, age or tonumber( aging )
+		end
+	end
+	if not id and not name then
+		return nil
+	end
+	return { id = id, name = name, age = age, mix = Integer( data.itemMix or data.mix ) }
+end
+
+local function LookupHovered()
+	local tooltip = hovered and hovered.tooltip
+	if type( tooltip ) == "table" and tooltip.IsShown and not tooltip:IsShown() then
+		hovered = nil
+	end
+	if not hovered then
+		print( "Price Check: point at an item, then press Ctrl + D" )
+		return
+	end
+
+	local item = ItemFromTooltip( hovered.data )
+	if item then
+		ns.Lookup( item )
+	else
+		print( "Price Check: the game didn't say which item this is. Type /pc debug" )
+	end
+end
+
+local function SetupHotkey()
+	local types = Enum and Enum.TooltipDataType
+	if not (TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and type( types ) == "table" and types.Item) then
+		hotkeyProblem = "no item tooltips for AddOns"
+		return
+	end
+	-- Every type, so that a tooltip reused for something else forgets its item
+	for _, kind in pairs( types ) do
+		TooltipDataProcessor.AddTooltipPostCall( kind, function( tooltip, data )
+			hovered = kind == types.Item and type( data ) == "table" and { tooltip = tooltip, data = data } or nil
+		end )
+	end
+
+	local keys = CreateFrame( "Frame" )
+	keys:SetPropagateKeyboardInput( true )    -- before anything else: the game must keep getting its keys
+	keys:SetScript( "OnKeyDown", function( self, key )
+		if tostring( key ):upper() == "D" and IsControlKeyDown() and not (C_Input and C_Input.IsTextInputActive and C_Input.IsTextInputActive()) then
+			LookupHovered()
+		end
+	end )
+	keys:EnableKeyboard( true )
+end
+
+-- As text, for SavedVariables
+local function Describe( value, depth )
+	if type( value ) ~= "table" or depth == 0 then
+		return tostring( value )
+	end
+	local parts = {}
+	for key, member in pairs( value ) do
+		if type( member ) ~= "function" then
+			parts[#parts + 1] = tostring( key ) .. "=" .. Describe( member, depth - 1 )
+		end
+	end
+	table.sort( parts )
+	return "{ " .. table.concat( parts, ", " ) .. " }"
+end
+
+local function SaveDebug()
+	db.debug = {
+		problem = hotkeyProblem,
+		types = Describe( Enum and Enum.TooltipDataType, 1 ),
+		item = hovered and Describe( hovered.data, 4 ) or "no item tooltip seen",
+	}
+	print( "Price Check: item: " .. db.debug.item:sub( 1, 300 ) )
+	print( "Price Check: " .. (hotkeyProblem and ("hotkey off: " .. hotkeyProblem .. ". ") or "") .. "Type /reload to save the details" )
+end
+
+---------------------------------------------------------------------------------------------------------------------
 -- Setup
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -355,11 +453,13 @@ SlashCmdList.PRICECHECK = function( message )
 	if not window then
 		print( "Price Check: the layout didn't load" )
 	elseif command == "" then
-		print( "Price Check: /pc <item name> | <item name> +<aging> | show | hide" )
+		print( "Price Check: /pc <item name> | <item name> +<aging> | show | hide | debug. Or Ctrl + D over an item" )
 	elseif command == "show" then
 		window:Show()
 	elseif command == "hide" then
 		window:Hide()
+	elseif command == "debug" then
+		SaveDebug()
 	else
 		local name, age = text:match( "^(.-)%s*%+(%d+)$" )
 		name, age = name or text, tonumber( age or 0 )
@@ -388,6 +488,15 @@ events:SetScript( "OnEvent", function( self, event, ... )
 		if not ok then
 			window = nil
 			print( "Price Check: the layout couldn't be loaded: " .. tostring( problem ) )
+			return
+		end
+
+		ok, problem = pcall( SetupHotkey )
+		if not ok then
+			hotkeyProblem = tostring( problem )
+		end
+		if hotkeyProblem then
+			print( "Price Check: Ctrl + D is off: " .. hotkeyProblem )
 		end
 	end
 end )
