@@ -180,6 +180,13 @@
 	background: linear-gradient(135deg, #ff5a5a, #ffe066 35%, #5ae08a 65%, #6a8cff);
 }
 
+/* The color of the gem in a prismatic socket: filled, as it is the gem and not the socket */
+.stone1 { background: color(#b02222); }
+.stone2 { background: color(#2a94b0); }
+.stone3 { background: color(#228a3a); }
+.stone4 { background: color(#b87612); }
+.stone5 { background: color(#7a36ac); }
+
 .hole {
 	left: 2px;
 	top: 2px;
@@ -325,6 +332,7 @@
 }
 
 #pricecheck.mixing #mix_list { outside-display: Initial; }
-#pricecheck.mixing #body, #pricecheck.mixing #status, #pricecheck.mixing #row_socket, #pricecheck.mixing #row_extended {
+#pricecheck.mixing #body, #pricecheck.mixing #status, #pricecheck.mixing #row_socket, #pricecheck.mixing #row_extended,
+#pricecheck.mixing #row_socket_gem, #pricecheck.mixing #row_extended_gem {
 	outside-display: None;
 }

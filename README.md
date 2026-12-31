@@ -135,6 +135,8 @@ The socket colors:
 
 Point at a color to see its name.
 
+A **Prismatic** socket takes a gem of any color. When it has one, a **Gem** row appears under it to choose which.
+
 - A mixed item can't be aged: choosing one clears the other.
 - Rows that don't apply to the item are hidden. Earrings, for example, show neither Age nor Mix.
 

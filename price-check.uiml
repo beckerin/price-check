@@ -84,6 +84,16 @@
 							</Button>
 						</Elements>
 					</Container>
+					<Container id="row_socket_gem" class="option" positioning="Relative">
+						<Elements>
+							<Text class="label" positioning="Relative">Gem</Text>
+							<Button id="socket_gem1" class="color color1 stone1" positioning="Relative" />
+							<Button id="socket_gem2" class="color color2 stone2" positioning="Relative" />
+							<Button id="socket_gem3" class="color color3 stone3" positioning="Relative" />
+							<Button id="socket_gem4" class="color color4 stone4" positioning="Relative" />
+							<Button id="socket_gem5" class="color color5 stone5" positioning="Relative" />
+						</Elements>
+					</Container>
 					<Container id="row_extended" class="option" positioning="Relative">
 						<Elements>
 							<Text class="label" positioning="Relative">Ext.</Text>
@@ -110,6 +120,16 @@
 							<Button id="extended3" class="button gem gem3" positioning="Relative">
 								<Elements><Text class="button_text" positioning="Relative">+15</Text></Elements>
 							</Button>
+						</Elements>
+					</Container>
+					<Container id="row_extended_gem" class="option" positioning="Relative">
+						<Elements>
+							<Text class="label" positioning="Relative">Gem</Text>
+							<Button id="extended_gem1" class="color color1 stone1" positioning="Relative" />
+							<Button id="extended_gem2" class="color color2 stone2" positioning="Relative" />
+							<Button id="extended_gem3" class="color color3 stone3" positioning="Relative" />
+							<Button id="extended_gem4" class="color color4 stone4" positioning="Relative" />
+							<Button id="extended_gem5" class="color color5 stone5" positioning="Relative" />
 						</Elements>
 					</Container>
 					<Container id="body" positioning="Relative">

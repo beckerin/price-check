@@ -15,8 +15,10 @@ local CURRENCIES = { "GOLD", "COINS" }
 local DEFAULTS = { league = 0, period = "month", currency = "GOLD" }
 local CURRENCY_NAMES = { GOLD = "gold", COINS = "coins" }
 local SOCKET_NAMES = { "Ruby", "Aquamarine", "Emerald", "Topaz", "Amethyst", "Prismatic" }    -- by the API's socket type
+local PRISMATIC = 6               -- the socket that takes a gem of any color; the others take their own
 local GEM_SHAPES = { "triangular", "square", "pentagonal" }    -- by level, 1 to 3
 local GEM_BONUS = { "+3", "+9", "+15" }
+local ROWS = { "row_age", "row_mix", "row_socket", "row_socket_gem", "row_extended", "row_extended_gem" }
 local ROWS_TOP, ROW_HEIGHT = 100, 22    -- the rows of choices, in the window
 local BODY_HEIGHT = 148           -- the window's height under them
 local WINDOW_WIDTH = 300          -- as in the layout
@@ -154,9 +156,11 @@ local function LayoutRows( item )
 		row_socket = socketed or (sockets.type or 0) > 0 or (sockets.extendedType or 0) > 0,
 	}
 	shown.row_extended = shown.row_socket
+	shown.row_socket_gem = sockets.type == PRISMATIC and (sockets.level or 0) > 0
+	shown.row_extended_gem = sockets.extendedType == PRISMATIC and (sockets.extendedLevel or 0) > 0
 
 	local top = ROWS_TOP
-	for _, id in ipairs( { "row_age", "row_mix", "row_socket", "row_extended" } ) do
+	for _, id in ipairs( ROWS ) do
 		elements[id]:SetShown( shown[id] )
 		if shown[id] then
 			elements[id]:SetStyle( ("top: %dpx"):format( top ) )
@@ -179,13 +183,21 @@ local function ShowOptions( item )
 	SetText( "age_value", "+" .. (item.age or 0) )
 	SetText( "mix_value", item.mixName or (item.mix or 0) > 0 and ("Mix " .. item.mix) or item.mixLines and "Mixed - click to choose" or "None - click to choose" )
 	local sockets = item.sockets or {}
-	for _, row in ipairs( { { "socket", sockets.type, sockets.level }, { "extended", sockets.extendedType, sockets.extendedLevel } } ) do
+	for _, row in ipairs( {
+		{ "socket", sockets.type, sockets.level, sockets.gem, sockets.color },
+		{ "extended", sockets.extendedType, sockets.extendedLevel, sockets.extendedGem, sockets.extendedColor },
+	} ) do
 		local kind = row[2] or 0
 		for i = 0, #SOCKET_NAMES do
 			elements[row[1] .. "_type" .. i]:SetClass( "active", kind == i )
 		end
 		for level = 0, #GEM_BONUS do
-			elements[row[1] .. level]:SetClass( "active", kind > 0 and (row[3] or 0) == level )
+			-- A gem that isn't in the API's list has no level: then none is lit, not even "empty"
+			local chosen = row[3] or (row[4] or 0) == 0 and 0 or nil
+			elements[row[1] .. level]:SetClass( "active", kind > 0 and chosen == level )
+		end
+		for i = 1, PRISMATIC - 1 do
+			elements[row[1] .. "_gem" .. i]:SetClass( "active", row[5] == i )
 		end
 	end
 end
@@ -388,6 +400,11 @@ local function FindItem( name, onFound, onMissing )
 	SearchPage( 1 )
 end
 
+-- The names in item.sockets, for the main socket and the extended one
+local SOCKET_FIELDS = {
+	socket = { type = "type", gem = "gem", level = "level", color = "color" },
+	extended = { type = "extendedType", gem = "extendedGem", level = "extendedLevel", color = "extendedColor" },
+}
 local gems                        -- socket type -> level -> the gem's id
 
 local function WithGems( onGems )
@@ -538,19 +555,23 @@ local function ResolveSockets( item, onDone )
 		return
 	end
 	WithGems( function()
-		for _, fields in ipairs( { { "type", "gem", "level" }, { "extendedType", "extendedGem", "extendedLevel" } } ) do
-			local kind, gem, level = sockets[fields[1]] or 0, sockets[fields[2]] or 0, sockets[fields[3]] or 0
+		for _, fields in pairs( SOCKET_FIELDS ) do
+			local kind, gem, level = sockets[fields.type] or 0, sockets[fields.gem] or 0, sockets[fields.level] or 0
 			if level > 0 then
-				gem = gems[kind] and gems[kind][level]
+				local color = kind == PRISMATIC and (sockets[fields.color] or 1) or kind
+				gem = gems[color] and gems[color][level]
 				if not gem then
 					ShowMessage( "The web API doesn't list this gem" )
 					return
 				end
-				sockets[fields[2]] = gem
+				sockets[fields.gem], sockets[fields.color] = gem, color
 			elseif gem > 0 then
-				for i = 1, #GEM_BONUS do
-					if gems[kind] and gems[kind][i] == gem then
-						sockets[fields[3]] = i
+				sockets[fields.level] = nil
+				for color, levels in pairs( gems ) do
+					for i, id in pairs( levels ) do
+						if id == gem then
+							sockets[fields.level], sockets[fields.color] = i, color
+						end
 					end
 				end
 			end
@@ -560,7 +581,7 @@ local function ResolveSockets( item, onDone )
 end
 
 -- base: the name to look for when no item has the whole one: a "+2" may be a part of it or an aging
--- item: { id or name, base, code, age, mix, mixName, sockets = { type, gem, level, extendedType, extendedGem, extendedLevel } }
+-- item: { id or name, base, code, age, mix, mixName, sockets = { the names in SOCKET_FIELDS } }
 function ns.Lookup( item )
 	if not window then
 		return
@@ -668,33 +689,47 @@ local function ToggleMixes()
 		mixesOpen = true
 		window:SetClass( "mixing", true )
 		-- SetShown may outweigh the style sheet, which hides these too
-		elements.row_socket:SetShown( false )
-		elements.row_extended:SetShown( false )
+		for i = 3, #ROWS do
+			elements[ROWS[i]]:SetShown( false )
+		end
 	end )
 end
 
--- fields: the names of the type, gem and level in item.sockets
+-- fields: one of SOCKET_FIELDS. A prismatic socket starts with the color of gem that was there
 local function SetSocket( fields, kind )
 	if not current then
 		return
 	end
 	local sockets = current.sockets or {}
 	current.sockets = sockets
-	sockets[fields[1]], sockets[fields[2]] = kind, 0
+	sockets[fields.type], sockets[fields.gem] = kind, 0
 	if kind == 0 then
-		sockets[fields[3]] = 0
+		sockets[fields.level] = 0
+	end
+	if kind ~= PRISMATIC then
+		sockets[fields.color] = kind
+	elseif not sockets[fields.color] or sockets[fields.color] == 0 then
+		sockets[fields.color] = 1
 	end
 	Adjusted()
 end
 
 local function SetGem( fields, level )
 	local sockets = current and current.sockets
-	if not sockets or (sockets[fields[1]] or 0) == 0 then
+	if not sockets or (sockets[fields.type] or 0) == 0 then
 		print( "Price Check: choose the socket's color first" )
 		return
 	end
-	sockets[fields[2]], sockets[fields[3]] = 0, level
+	sockets[fields.gem], sockets[fields.level] = 0, level
 	Adjusted()
+end
+
+local function SetGemColor( fields, color )
+	local sockets = current and current.sockets
+	if sockets and sockets[fields.type] == PRISMATIC then
+		sockets[fields.gem], sockets[fields.color] = 0, color
+		Adjusted()
+	end
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -1320,7 +1355,7 @@ end
 
 local function CreateWindow()
 	local loaded = C_UI.LoadWindow( "price-check.uiml", "price-check.uiss" )
-	for _, id in ipairs( { "item", "median", "stats", "status", "age_value", "mix_value", "row_age", "row_mix", "row_socket", "row_extended", "body" } ) do
+	for _, id in ipairs( { "item", "median", "stats", "status", "age_value", "mix_value", "row_age", "row_mix", "row_socket", "row_socket_gem", "row_extended", "row_extended_gem", "body" } ) do
 		elements[id] = loaded:GetElement( id )
 	end
 
@@ -1355,12 +1390,18 @@ local function CreateWindow()
 	end
 	mixList, mixTemplate = loaded:GetElement( "mix_list" ), loaded:GetElement( "mix_template" )
 	loaded:GetElement( "mix_open" ):SetScript( "OnClick", ToggleMixes )
-	for id, fields in pairs( { socket = { "type", "gem", "level" }, extended = { "extendedType", "extendedGem", "extendedLevel" } } ) do
+	for id, fields in pairs( SOCKET_FIELDS ) do
 		for kind = 0, #SOCKET_NAMES do
 			local color = loaded:GetElement( id .. "_type" .. kind )
 			elements[id .. "_type" .. kind] = color
 			color:SetScript( "OnClick", function() SetSocket( fields, kind ) end )
 			color:SetTooltip( SOCKET_NAMES[kind] or "No socket", "small" )
+		end
+		for i = 1, PRISMATIC - 1 do
+			local color = loaded:GetElement( id .. "_gem" .. i )
+			elements[id .. "_gem" .. i] = color
+			color:SetScript( "OnClick", function() SetGemColor( fields, i ) end )
+			color:SetTooltip( SOCKET_NAMES[i], "small" )
 		end
 		for level = 0, #GEM_BONUS do
 			elements[id .. level] = loaded:GetElement( id .. level )
