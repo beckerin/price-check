@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/hotkey.png" width="736" alt="A costume's tooltip in the game and, next to it, the Price Check window with its median price and latest sales in coins">
+</p>
+
 # Price Check
 
 The price history of any item on the Wartale Market, without leaving the game: point at an item, press **Ctrl + D** and see what it has sold for, in **gold** or **coins**. The addon recognizes the aging, mix and sockets of your copy of the item.
@@ -73,6 +77,10 @@ For an item you don't have, type **`/pc`** followed by its name.
 
 ## The window
 
+<p align="center">
+  <img src="docs/window.png" width="373" alt="The Price Check window: currency, period, aging, mix and sockets, the median price and the latest sales">
+</p>
+
 | Part | What it shows |
 |---|---|
 | Title | the item you looked up, with its aging and mix |
@@ -90,6 +98,10 @@ The currency and the period are saved, and so is the position you drag the windo
 ## Ctrl + D
 
 With the mouse over an item in your bag or one you are wearing, the hotkey looks up **that exact copy**: its aging, mix, sockets and gems are already filled in.
+
+<p align="center">
+  <img src="docs/mix.png" width="642" alt="An armor with a mix and a Topaz +15 gem: the window has the same mix, socket and gem already chosen">
+</p>
 
 - It also works on items in **another player's shop**, as long as the shop doesn't have different copies of the same item: the game doesn't say which one you are pointing at.
 - It also works on items **linked in the chat**. If recent messages have different copies of the same item, the addon uses the newest one and tells you in the chat.
@@ -135,7 +147,11 @@ The socket colors:
 
 Point at a color to see its name.
 
-A **Prismatic** socket takes a gem of any color. When it has one, a **Gem** row appears under it to choose which.
+A **Prismatic** socket takes a gem of any color. When it has one, a **Gem** row appears under it to choose which. Here, two Prismatic sockets, the first with a Ruby +15:
+
+<p align="center">
+  <img src="docs/sockets.png" width="366" alt="The Socket, Gem and Ext. rows: Prismatic and +15 are lit, and the red gem is chosen">
+</p>
 
 - A mixed item can't be aged: choosing one clears the other.
 - Rows that don't apply to the item are hidden. Earrings, for example, show neither Age nor Mix.
@@ -200,7 +216,7 @@ Your data is kept in the game's data folder, in `save\addons\<your account>`. De
 
 The code is free, under the [MIT license](LICENSE): you may use, edit, republish and build other addons from it. Just keep the copyright notice and the license text.
 
-This is a community addon, not an official Wartale product.
+The license **does not cover the game's artwork** shown in the screenshots in `docs/`, which belongs to its respective owners. This is a community addon, not an official Wartale product.
 
 - Author: Diego Paiva.
 - Parts of the code come from [Boss Timers](https://github.com/taoalu/bosstimers), by taoalu and contributors (MIT).
