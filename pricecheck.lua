@@ -344,7 +344,7 @@ local function WithGems( onGems )
 	end )
 end
 
--- The API's mix category of an item code, such as DA126. nil for what can't be mixed
+-- The API's mix category of an item code, such as DA126. Costumes (DC) mix as armors do. nil for what can't be mixed
 local function MixCategory( code )
 	code = tostring( code or "" ):lower()
 	if code:sub( 1, 1 ) == "w" then
@@ -352,13 +352,13 @@ local function MixCategory( code )
 	elseif code:sub( 1, 3 ) == "oa2" then
 		return 5
 	end
-	return ({ da = 2, ds = 3, om = 4, dg = 6, db = 7, oa = 8, ["or"] = 9, os = 10 })[code:sub( 1, 2 )]
+	return ({ da = 2, dc = 2, ds = 3, om = 4, dg = 6, db = 7, oa = 8, ["or"] = 9, os = 10 })[code:sub( 1, 2 )]
 end
 
 local function WithMixes( item, onMixes )
 	local category = MixCategory( item.code )
 	if not category then
-		ShowMessage( "The mixes of this item aren't known" )
+		ShowMessage( "The mixes of this kind of item aren't known" .. (item.code and (" (" .. item.code .. ")") or "") )
 	elseif mixes[category] then
 		onMixes( mixes[category] )
 	else
