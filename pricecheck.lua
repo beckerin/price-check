@@ -378,20 +378,68 @@ local function WithMixes( item, onMixes )
 	end
 end
 
+-- The mix that an item's texts name, or whose id is among its numbers. The second value is a text that fits several mixes
+local function MatchMix( list, texts, ids )
+	for _, text in ipairs( texts ) do
+		for _, mix in ipairs( list ) do
+			if NameKey( mix.name ) == NameKey( text ) then
+				return mix
+			end
+		end
+	end
+
+	-- The name with something around it, such as an icon's code; the longest, as one name can be a part of another
+	local best
+	for _, text in ipairs( texts ) do
+		for _, mix in ipairs( list ) do
+			if NameKey( text ):find( NameKey( mix.name ), 1, true ) and (not best or #mix.name > #best.name) then
+				best = mix
+			end
+		end
+	end
+	if best then
+		return best
+	end
+
+	for _, id in ipairs( ids ) do
+		for _, mix in ipairs( list ) do
+			if mix.id == id then
+				return mix
+			end
+		end
+	end
+
+	-- "Sol Finesse Mix" where the web API has "Sol Finesse Mix #2"
+	for _, text in ipairs( texts ) do
+		local key, only, count = NameKey( text ), nil, 0
+		if key:find( "mix", 1, true ) and #key > 5 then
+			for _, mix in ipairs( list ) do
+				if NameKey( mix.name ):sub( 1, #key ) == key then
+					only, count = mix, count + 1
+				end
+			end
+		end
+		if count == 1 then
+			return only
+		elseif count > 1 then
+			return nil, text
+		end
+	end
+end
+
 -- The mix's id from its name, or the other way round. For an item only known to be mixed, the mix named in its tooltip
 local function ResolveMix( item, onDone )
 	if item.mixLines then
 		WithMixes( item, function( list )
-			for _, line in ipairs( item.mixLines ) do
-				for _, entry in ipairs( list ) do
-					if NameKey( entry.name ) == NameKey( line ) then
-						item.mix, item.mixName, item.mixLines = entry.id, entry.name, nil
-						onDone()
-						return
-					end
-				end
+			local mix, several = MatchMix( list, item.mixLines, item.mixIDs or {} )
+			if mix then
+				item.mix, item.mixName, item.mixLines = mix.id, mix.name, nil
+				onDone()
+			elseif several then
+				ShowMessage( "There is more than one " .. several .. ". Choose it from the list" )
+			else
+				ShowMessage( "This item is mixed, but its mix couldn't be read. Choose it from the list" )
 			end
-			ShowMessage( "This item is mixed, but its mix couldn't be read. Choose it from the list" )
 		end )
 		return
 	end
@@ -459,8 +507,9 @@ function ns.Lookup( item )
 	ShowMessage( "Loading..." )
 
 	local function Resolve()
-		ResolveMix( item, function()
-			ResolveSockets( item, function()
+		ResolveSockets( item, function()
+			ShowItem( item )
+			ResolveMix( item, function()
 				ShowItem( item )
 				FetchPrices( item )
 			end )
@@ -735,6 +784,22 @@ local function TooltipTexts( data, copy )
 	return texts
 end
 
+-- Every text in a table, and the numbers under a name with "mix" in it: mixID = 5, or mix = { id = 5 }
+local function CollectMixHints( data, texts, ids, depth, inMix )
+	for key, value in pairs( data ) do
+		local isMix = inMix or type( key ) == "string" and key:lower():find( "mix", 1, true ) ~= nil
+		if type( value ) == "table" then
+			if depth > 1 then
+				CollectMixHints( value, texts, ids, depth - 1, isMix )
+			end
+		elseif type( value ) == "string" and value ~= "" then
+			texts[#texts + 1] = value
+		elseif isMix and (Integer( value ) or 0) > 0 then
+			ids[#ids + 1] = Integer( value )
+		end
+	end
+end
+
 -- The fields' names are guesses from the web API and World of Warcraft's: /pc debug copies the ones the game really gives
 local function ItemFromTooltip( data )
 	local id, code = Integer( data.itemID or data.id ), data.code
@@ -764,9 +829,10 @@ local function ItemFromTooltip( data )
 	if not id and not name then
 		return nil
 	end
+	local stats = AskCopy( "GetItemStats", place, copy ) or {}
 	local sockets = SocketsFromTooltip( data )
 	if not sockets.type then
-		sockets = SocketsFromTooltip( AskCopy( "GetItemStats", place, copy ) or {} )
+		sockets = SocketsFromTooltip( stats )
 	end
 	local mix, mixName = Field( data, { "itemmix", "mix", "mixid" } ), Field( data, { "mixname" } )
 	if type( mix ) == "table" then
@@ -776,7 +842,7 @@ local function ItemFromTooltip( data )
 	end
 	mix = Integer( mix )
 	mixName = type( mixName ) == "string" and mixName ~= "" and mixName or nil
-	local mixLines
+	local mixLines, mixIDs
 	if IsMarkedMixed( data, 2 ) then
 		-- craft = "MIXED". Its ageLevel is neither an aging nor the web API's id of the mix
 		age = 0
@@ -784,7 +850,8 @@ local function ItemFromTooltip( data )
 			mixName = nil
 		end
 		if (mix or 0) == 0 and not mixName then
-			mixLines = TooltipTexts( place, copy )
+			mixLines, mixIDs = TooltipTexts( place, copy ), {}
+			CollectMixHints( stats, mixLines, mixIDs, 3 )
 		end
 	end
 	if (mix or 0) > 0 or mixName then
@@ -799,6 +866,7 @@ local function ItemFromTooltip( data )
 		mix = mix,
 		mixName = mixName,
 		mixLines = mixLines,
+		mixIDs = mixIDs,
 		sockets = sockets,
 	}
 end
@@ -859,6 +927,7 @@ local function RecordDebug()
 		tooltip = data and Answer( C_Item, "GetItemTooltip", data.location, data.index or data.slot ),
 		equipped = data and Answer( C_Inventory, "GetEquippedItem", data.slot ),
 		inventory = data and DescribeCopies( data ),
+		mixes = current and Describe( mixes[MixCategory( current.code )] or "not loaded", 2 ):sub( 1, 6000 ),
 		stats = data and Answer( C_Item, "GetItemStats", data.location, data.index or data.slot ),
 	}
 end
