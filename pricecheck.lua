@@ -263,7 +263,8 @@ local function FetchPrices( item )
 end
 
 -- The itemID behind a name, from the shops' current listings. Remembered, so it is found later without a listing
-local function FindItem( name, onFound )
+-- onMissing (optional) runs in place of the message when no listing has exactly this name
+local function FindItem( name, onFound, onMissing )
 	local wanted = NameKey( name )
 	local known = db.items[wanted]
 	if known then
@@ -301,6 +302,8 @@ local function FindItem( name, onFound )
 				SearchPage( page + 1 )
 			elseif skin then
 				onFound( skin.id, skin.name, skin.code )
+			elseif onMissing then
+				onMissing()
 			elseif #suggestions > 0 then
 				table.sort( suggestions )
 				print( "Price Check: did you mean: " .. table.concat( suggestions, ", ", 1, math.min( #suggestions, SUGGESTIONS ) ) )
@@ -494,7 +497,8 @@ local function ResolveSockets( item, onDone )
 	end )
 end
 
--- item: { id or name, code, age, mix, mixName, sockets = { type, gem, level, extendedType, extendedGem, extendedLevel } }
+-- aged: { name, age }, what to look for when no item has the name: "+2" may be a part of it or an aging
+-- item: { id or name, aged, code, age, mix, mixName, sockets = { type, gem, level, extendedType, extendedGem, extendedLevel } }
 function ns.Lookup( item )
 	if not window then
 		return
@@ -519,9 +523,15 @@ function ns.Lookup( item )
 	if item.id then
 		Resolve()
 	else
-		FindItem( item.name, function( id, name, code )
-			item.id, item.name, item.code = id, name, item.code or code
+		local function Found( id, name, code )
+			item.id, item.name, item.code, item.aged = id, name, item.code or code, nil
 			Resolve()
+		end
+		local aged = item.aged
+		FindItem( item.name, Found, aged and function()
+			item.name, item.age, item.aged = aged.name, aged.age, nil
+			ShowItem( item )
+			FindItem( item.name, Found )
 		end )
 	end
 end
@@ -826,12 +836,7 @@ local function ItemFromTooltip( data )
 	end
 
 	local age = Integer( Field( data, { "itemage", "age", "aging", "agelevel" } ) )
-	if name then
-		local base, aging = name:match( "^(.-)%s*%+(%d+)$" )
-		if base and base ~= "" then
-			name, age = base, age or tonumber( aging )
-		end
-	end
+	-- A "+2" in the name is part of it, as in "Triadic Earrings +2": the game tells the aging apart, in ageLevel
 	if not id and not name then
 		return nil
 	end
@@ -1081,12 +1086,12 @@ SlashCmdList.PRICECHECK = function( message )
 		FindMix( text:match( "^%S+%s+(.+)$" ) )
 	else
 		local name, age = text:match( "^(.-)%s*%+(%d+)$" )
-		name, age = name or text, tonumber( age or 0 )
-		if name == "" or age > MAX_AGE then
+		age = tonumber( age )
+		if name == "" or age and age > MAX_AGE then
 			print( "Price Check: the aging goes after the name, from +0 to +" .. MAX_AGE )
 			return
 		end
-		ns.Lookup( { name = name, age = age } )
+		ns.Lookup( { name = text, aged = name and { name = name, age = age } } )
 	end
 end
 
