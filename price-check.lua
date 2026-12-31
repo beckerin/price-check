@@ -200,8 +200,9 @@ local function ShowItem( item )
 		text = text .. " (" .. (item.mixName or ("mix " .. item.mix)) .. ")"
 	elseif item.mixLines then
 		text = text .. " (mixed)"
-	elseif item.unread then
-		text = text .. " (details not read)"
+	end
+	if item.unread then
+		text = text .. " (" .. item.unread .. " not read)"
 	end
 	SetText( "item", text )
 end
@@ -914,6 +915,56 @@ local function CopyFromTexts( texts, name )
 	return copy
 end
 
+-- Every table in what a shop answers that is a copy of the item
+local function CollectCopies( data, id, copies, depth )
+	if (data.itemID or data.id) == id then
+		copies[#copies + 1] = data
+		return
+	end
+	for _, member in pairs( data ) do
+		if type( member ) == "table" and depth > 0 then
+			CollectCopies( member, id, copies, depth - 1 )
+		end
+	end
+end
+
+local function ShopCopies( id )
+	local copies = {}
+	for _, name in ipairs( { "GetPlayerShop", "GetMyShop" } ) do
+		local ok, shop = pcall( function() return C_PersonalShop[name]() end )
+		if ok and type( shop ) == "table" and #copies == 0 then
+			CollectCopies( shop, id, copies, 4 )
+		end
+	end
+	return copies
+end
+
+-- What sets a copy apart for the Market, as one text
+local function CopyKey( copy )
+	local sockets = SocketsFromTooltip( copy )
+	local parts = { Field( copy, { "agelevel" } ) or 0, Field( copy, { "craft" } ) or "", Field( copy, { "mixname" } ) or "" }
+	for _, field in ipairs( { "type", "gem", "extendedType", "extendedGem" } ) do
+		parts[#parts + 1] = sockets[field] or 0
+	end
+	for i, part in ipairs( parts ) do
+		parts[i] = tostring( part )
+	end
+	return table.concat( parts, ":" )
+end
+
+-- An item in a player's shop: its tooltip doesn't tell which copy it is, and GetItemTooltip doesn't answer for shops.
+-- nil too when the shop has copies that differ, as any of them would be a guess
+local function FindShopCopy( id )
+	local copies = ShopCopies( id )
+	for _, copy in ipairs( copies ) do
+		if CopyKey( copy ) ~= CopyKey( copies[1] ) then
+			print( "Price Check: this shop has different copies of this item, and the game doesn't say which one this is" )
+			return nil
+		end
+	end
+	return copies[1]
+end
+
 -- Every text in a table, and the numbers under a name with "mix" in it: mixID = 5, or mix = { id = 5 }
 local function CollectMixHints( data, texts, ids, depth, inMix )
 	for key, value in pairs( data ) do
@@ -955,14 +1006,22 @@ local function ItemFromTooltip( data )
 				print( "Price Check: the chat has different copies of this item, so this is the newest. Compare the aging and the mix" )
 			end
 		end
+	elseif tostring( data.location ):find( "SHOP", 1, true ) then
+		copy = FindShopCopy( id )
+		if copy and Field( copy, { "sockets", "itemsockettype", "sockettype" } ) == nil then
+			unread = "sockets"
+		end
+		if copy and Field( copy, { "itemage", "age", "aging", "agelevel" } ) == nil and Field( copy, { "craft" } ) == nil then
+			unread = "details"
+		end
 	else
 		copy = FindCopy( data )
 	end
 	if copy then
 		data = copy
 	elseif name and wearable ~= false then
-		unread = true
-		print( "Price Check: this copy's aging and sockets couldn't be read, so the price is a plain one's" )
+		unread = "details"
+		print( "Price Check: this copy's aging, mix and sockets couldn't be read, so the price is a plain one's" )
 	end
 
 	local age = Integer( Field( data, { "itemage", "age", "aging", "agelevel" } ) )
@@ -993,6 +1052,7 @@ local function ItemFromTooltip( data )
 		if (mix or 0) == 0 and not mixName then
 			mixLines, mixIDs = TooltipTexts( place, copy ), {}
 			CollectMixHints( stats, mixLines, mixIDs, 3 )
+			CollectMixHints( data, mixLines, mixIDs, 3 )
 		end
 	end
 	if (mix or 0) > 0 or mixName then
@@ -1087,53 +1147,6 @@ local function DescribeChat( name )
 	return Describe( result, 5 )
 end
 
--- What the game tells of where things are on the screen
-local function DescribePlaces()
-	local tooltip = hovered and hovered.tooltip
-	local methods = {}
-	pcall( function()
-		local meta = getmetatable( tooltip )
-		for _, object in pairs( { tooltip, meta and meta.__index } ) do
-			for name in pairs( type( object ) == "table" and object or {} ) do
-				methods[#methods + 1] = tostring( name )
-			end
-		end
-	end )
-	table.sort( methods )
-
-	local parts, rects = C_GameUI and C_GameUI.GetPartRect and {} or nil, {}
-	local ok, list = pcall( function() return C_GameUI.GetParts() end )
-	for key, part in pairs( ok and type( list ) == "table" and list or {} ) do
-		local name = type( part ) == "table" and (part.name or part.id or part.part) or type( part ) == "string" and part or key
-		rects[tostring( name )] = Answer( C_GameUI, "GetPartRect", name )
-	end
-	return Describe( {
-		cursor = Describe( { GetCursorPosition() }, 1 ),
-		screen = Describe( { C_UI.GetScreenSize() }, 1 ),
-		parts = parts and Answer( C_GameUI, "GetParts" ):sub( 1, 1500 ),
-		rects = rects,
-		controls = Answer( C_GameUI, "GetWindowControls" ):sub( 1, 1500 ),
-		inventoryControls = Answer( C_GameUI, "GetWindowControls", "INVENTORY" ):sub( 1, 1500 ),
-		tooltip = table.concat( methods, " " ),
-	}, 3 )
-end
-
-local function RecordDebug()
-	local data = hovered and hovered.data
-	local id = data and (data.itemID or data.id)
-	db.debug = {
-		problem = hotkeyProblem,
-		places = DescribePlaces(),
-		chat = data and data.location == "CHAT" and DescribeChat( ItemName( id ) or "?" ) or nil,
-		item = data and Describe( data, 5 ) or "no item tooltip seen",
-		info = Answer( C_Item, "GetItemInfo", id ),
-		tooltip = data and Answer( C_Item, "GetItemTooltip", data.location, data.index or data.slot ),
-		equipped = data and Answer( C_Inventory, "GetEquippedItem", data.slot ),
-		inventory = data and DescribeCopies( data ),
-		stats = data and Answer( C_Item, "GetItemStats", data.location, data.index or data.slot ),
-	}
-end
-
 -- Runs onPart with the place of each part of the game's interface that is drawn: its name, x, y, width, height
 local function EachPart( onPart )
 	if not (C_GameUI and C_GameUI.GetPartRect) then
@@ -1154,6 +1167,58 @@ local function EachPart( onPart )
 			onPart( name, x, y, width, height )
 		end
 	end
+end
+
+-- What the game tells of where things are on the screen
+local function DescribePlaces()
+	local tooltip = hovered and hovered.tooltip
+	local methods = {}
+	pcall( function()
+		local meta = getmetatable( tooltip )
+		for _, object in pairs( { tooltip, meta and meta.__index } ) do
+			for name in pairs( type( object ) == "table" and object or {} ) do
+				methods[#methods + 1] = tostring( name )
+			end
+		end
+	end )
+	table.sort( methods )
+
+	local rects = {}
+	EachPart( function( name, x, y, width, height )
+		rects[name] = ("%d %d %d %d"):format( x, y, width, height )
+	end )
+	return Describe( {
+		cursor = Describe( { GetCursorPosition() }, 1 ),
+		screen = Describe( { C_UI.GetScreenSize() }, 1 ),
+		rects = rects,
+		tooltip = table.concat( methods, " " ),
+	}, 3 )
+end
+
+-- The item's copies in the shop, or its first entries when none has the id
+local function DescribeShop( id )
+	local copies = ShopCopies( id )
+	if #copies > 0 then
+		return Describe( copies, 6 ):sub( 1, 6000 )
+	end
+	return "no such id: " .. Answer( C_PersonalShop, "GetPlayerShop" ):sub( 1, 3000 )
+end
+
+local function RecordDebug()
+	local data = hovered and hovered.data
+	local id = data and (data.itemID or data.id)
+	db.debug = {
+		problem = hotkeyProblem,
+		places = DescribePlaces(),
+		shop = data and tostring( data.location ):find( "SHOP", 1, true ) and DescribeShop( id ) or nil,
+		chat = data and data.location == "CHAT" and DescribeChat( ItemName( id ) or "?" ) or nil,
+		item = data and Describe( data, 5 ) or "no item tooltip seen",
+		info = Answer( C_Item, "GetItemInfo", id ),
+		tooltip = data and Answer( C_Item, "GetItemTooltip", data.location, data.index or data.slot ),
+		equipped = data and Answer( C_Inventory, "GetEquippedItem", data.slot ),
+		inventory = data and DescribeCopies( data ),
+		stats = data and Answer( C_Item, "GetItemStats", data.location, data.index or data.slot ),
+	}
 end
 
 -- Beside the item's tooltip: at its right, or at its left where the screen ends. The game doesn't tell where the tooltip

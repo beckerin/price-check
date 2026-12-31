@@ -91,9 +91,10 @@ The currency and the period are saved, and so is the position you drag the windo
 
 With the mouse over an item in your bag or one you are wearing, the hotkey looks up **that exact copy**: its aging, mix, sockets and gems are already filled in.
 
+- It also works on items in **another player's shop**, as long as the shop doesn't have different copies of the same item: the game doesn't say which one you are pointing at.
 - It also works on items **linked in the chat**. If recent messages have different copies of the same item, the addon uses the newest one and tells you in the chat.
 - The hotkey does nothing while you are typing in the chat.
-- If the addon can't read the copy's details, which may happen with items that aren't yours, the title shows **(details not read)** and the price is that of a plain item.
+- If the addon can't read the copy's details, which may happen with items that aren't yours, the title shows **(details not read)** or **(sockets not read)**, and the price ignores what is missing.
 
 ---
 
