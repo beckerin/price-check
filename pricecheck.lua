@@ -615,6 +615,21 @@ local function Field( data, names )
 	end
 end
 
+-- Whether the item's data marks it as mixed without telling the mix: mixed = true, kind = "MIX" and the like
+local MIXED_FLAGS = { mix = true, mixed = true, ismix = true, ismixed = true, hasmix = true, itemmix = true }
+
+local function IsMarkedMixed( data, depth )
+	for key, value in pairs( data ) do
+		local text = type( value ) == "string" and value:lower() or nil
+		if value == true and type( key ) == "string" and MIXED_FLAGS[key:lower()] or text == "mix" or text == "mixed" then
+			return true
+		elseif type( value ) == "table" and depth > 1 and IsMarkedMixed( value, depth - 1 ) then
+			return true
+		end
+	end
+	return false
+end
+
 local function SocketType( value )
 	for i, name in ipairs( SOCKET_NAMES ) do
 		if type( value ) == "string" and value:lower() == name:lower() then
@@ -717,6 +732,15 @@ local function ItemFromTooltip( data )
 	end
 	mix = Integer( mix )
 	mixName = type( mixName ) == "string" and mixName ~= "" and mixName or nil
+	if IsMarkedMixed( data, 2 ) then
+		-- The game keeps the aging and the mix's id in one place, so a mixed item's "aging" is its mix
+		if mixName and MIXED_FLAGS[mixName:lower()] then
+			mixName = nil
+		end
+		if (mix or 0) == 0 and not mixName then
+			mix = age
+		end
+	end
 	if (mix or 0) > 0 or mixName then
 		age = 0    -- a mixed item can't be aged
 	end
